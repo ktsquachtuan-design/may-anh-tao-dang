@@ -51,6 +51,8 @@ h1{margin:4px 0 0;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:
 .big{width:100%;min-height:50px;border-radius:25px;background:var(--acc);color:#141414;font-weight:600;font-size:16px}
 .big.alt{background:var(--btn);color:var(--ink)}
 .note{font-size:12.5px!important}
+.card a{color:var(--acc);word-break:break-all}
+.warn{margin:0;width:100%;background:#3a1d1d;color:#ffd7d2!important;border-radius:12px;padding:10px 12px;font-size:13.5px!important;text-align:left}
 #panel{background:var(--pan);border-radius:18px 18px 0 0;padding:8px 0 2px}
 #tabs{display:flex;justify-content:center;gap:4px;padding:0 10px 6px}
 #tabs button{min-height:36px;padding:0 18px;border-radius:18px;color:var(--mut);font-weight:600;font-size:14px}
@@ -120,7 +122,8 @@ input[type=range]{width:100%;height:30px;accent-color:var(--acc);background:none
         <button class="big" id="sLive">Bật camera trực tiếp</button>
         <button class="big alt" id="sCam">Chụp bằng camera máy</button>
         <button class="big alt" id="sLib">Chọn ảnh có sẵn</button>
-        <p class="note" id="frameNote" hidden>Trong trang của Claude, camera trực tiếp và cảm biến nghiêng bị khoá. Bấm “Chụp bằng camera máy”, chụp xong ảnh về đây để căn lưới, đặt khung dáng, chỉnh màu và lưu.</p>
+        <p class="warn" id="camErr" hidden></p>
+        <p class="note" id="frameNote" hidden>Trang trong Claude không được dùng camera trực tiếp nên khung dáng chưa hiện lúc ngắm. Để ngắm có khung dáng, mở bản đầy đủ trong Safari: <a href="https://ktsquachtuan-design.github.io/may-anh-tao-dang/" target="_blank" rel="noopener">ktsquachtuan-design.github.io/may-anh-tao-dang/</a></p>
         <p class="note">Ảnh chỉ xử lý ngay trong điện thoại, không gửi đi đâu.</p>
       </div>
     </section>
@@ -428,14 +431,24 @@ async function enableLevel(){
  return true}
 
 /* ---------- Camera ---------- */
+function camErr(m){const e=$('#camErr');e.textContent=m;e.hidden=!m}
 async function startCam(){
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast(inFrame?'Trang của Claude chặn camera trực tiếp. Dùng “Chụp bằng camera máy” nhé.':'Trình duyệt này không mở được camera trực tiếp.',5000);return}
+ camErr('');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr(inFrame?'Camera trực tiếp không chạy trong trang của Claude. Mở bản đầy đủ bằng link bên dưới.':(location.protocol!=='https:'?'Camera chỉ mở được khi trang chạy qua https.':'Trình duyệt này không cho mở camera trực tiếp. Hãy mở bằng Safari.'));setMode('idle');return}
  try{
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:st.facing},width:{ideal:2560},height:{ideal:1920}}});
   video.srcObject=stream;await video.play();
-  st.mirror=st.facing==='user';setMode('live');
- }catch(e){stream=null;toast(inFrame?'Trang của Claude chặn camera trực tiếp. Dùng “Chụp bằng camera máy”, ảnh chụp xong sẽ về đây để chỉnh.':'Không mở được camera. Vào Cài đặt › Safari › Camera và chọn Cho phép.',6000)}
+  st.mirror=st.facing==='user';
+  if(st.pose<0){st.pose=0;Object.assign(st.ps,{x:.5,y:.55,s:1,show:true});buildPoses()}
+  setMode('live');openTab('pPose');
+ }catch(e){stream=null;const n=e&&e.name;
+  camErr(inFrame?'Camera trực tiếp không chạy trong trang của Claude. Mở bản đầy đủ bằng link bên dưới.':
+   n==='NotAllowedError'?'Safari đang chặn camera cho trang này. Vào Cài đặt › Ứng dụng › Safari › Camera, chọn Hỏi hoặc Cho phép, rồi tải lại trang và bấm “Bật camera trực tiếp”.':
+   n==='NotReadableError'?'Camera đang bị app khác dùng (gọi video, app camera). Tắt app đó rồi bấm “Bật camera trực tiếp”.':
+   n==='NotFoundError'||n==='OverconstrainedError'?'Không tìm thấy camera phù hợp trên máy.':
+   'Chưa mở được camera ('+(n||'lỗi')+'). Bấm “Bật camera trực tiếp” để thử lại.');
+  if(st.mode==='live')setMode('idle')}
 }
 let cd=null;
 function doShoot(){
@@ -532,10 +545,11 @@ function syncAdj(){document.querySelectorAll('#adjs input').forEach(i=>{const k=
 $('#adjReset').onclick=()=>{Object.assign(st.adj,NEU);syncAdj();dirty=true};
 
 /* ---------- Thẻ ---------- */
-$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));
- document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));
- if(b.dataset.p==='pColor')updThumbs()};
+function openTab(id){
+ document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.p===id?'true':'false'));
+ document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===id));
+ if(id==='pColor')updThumbs()}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)openTab(b.dataset.p)};
 
 /* ---------- Vòng vẽ ---------- */
 let lw=0,lh=0,seed=0;
@@ -576,6 +590,7 @@ $('#rClose').onclick=()=>{$('#result').hidden=true};
 /* ---------- Khởi động ---------- */
 if(inFrame){$('#frameNote').hidden=false;$('#sCam').className='big';$('#sLive').className='big alt';$('#sCam').after($('#sLive'))}
 syncTop();buildPoses();syncAdj();drawHero();updThumbs();
+if(!inFrame)startCam();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.mode==='live'&&stream&&!stream.active)startCam()});
 }
 </script>
