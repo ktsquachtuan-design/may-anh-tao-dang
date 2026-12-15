@@ -94,6 +94,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div id="autoRow"><button id="autoBtn">✨ Tự động: Bật</button></div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-p="look">Tông màu</button>
+      <button class="tab" data-p="person">Người &amp; nền</button>
       <button class="tab" data-p="basic">Ánh sáng</button>
       <button class="tab" data-p="color">Màu</button>
       <button class="tab" data-p="detail">Độ nét</button>
@@ -102,6 +103,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div class="pg" id="pg-look">
       <div class="strip" id="looks"></div>
       <div class="row"><label for="s-k">Độ đậm tông</label><input type="range" id="s-k" min="0" max="100" value="75"><output id="o-k">75</output></div>
+    </div>
+    <div class="pg" id="pg-person" hidden>
+      <p class="note" id="segNote">Em đang tìm người trong ảnh…</p>
     </div>
     <div class="pg" id="pg-basic" hidden></div>
     <div class="pg" id="pg-color" hidden></div>
@@ -124,7 +128,8 @@ const SL={
  basic:[['exposure','Phơi sáng',-200,200,0,100],['contrast','Tương phản',-100,100,0,100],['highlights','Vùng sáng',-100,100,0,100],['shadows','Vùng tối',-100,100,0,100],['fade','Bạc màu',0,100,0,100],['clarity','Rõ chi tiết',-100,100,15,100]],
  color:[['temp','Nhiệt độ',-100,100,0,100],['tint','Sắc xanh/hồng',-100,100,0,100],['vibrance','Màu tươi',-100,100,0,100],['saturation','Bão hoà',-100,100,0,100],['green','Lá xanh dịu',-100,100,0,100]],
  detail:[['sharpen','Làm nét',0,100,40,100],['radius','Bán kính nét',5,30,10,10],['nrL','Khử nhiễu sáng',0,100,15,100],['nrC','Khử nhiễu màu',0,100,35,100]],
- fx:[['grain','Hạt phim',0,100,0,100],['vignette','Tối góc',0,100,0,100],['halation','Loé sáng',0,100,0,100]]
+ person:[['blur','Xoá phông',0,100,0,100],['bgExp','Nền sáng/tối',-100,100,0,100],['bgTemp','Nền ấm/lạnh',-100,100,0,100],['bgSat','Màu nền',-100,100,0,100],['perExp','Người sáng',-100,100,0,100],['perTemp','Người ấm',-100,100,0,100],['keep','Giữ màu da',0,100,50,100],['smooth','Mềm da',0,100,0,100]],
+ fx:[['ray','Vệt nắng',0,100,0,100],['rayAng','Hướng vệt',-80,80,30,1],['rayPos','Vị trí vệt',-100,100,0,100],['rayW','Độ rộng vệt',5,100,22,100],['rayN','Số vệt',1,4,1,1],['rayRb','Viền cầu vồng',0,100,50,100],['leak','Loé sáng',0,100,0,100],['halation','Quầng sáng phim',0,100,0,100],['grain','Hạt phim',0,100,0,100],['vignette','Tối góc',0,100,0,100]]
 };
 const P={};const DEF={};
 for(const g in SL){const pg=$('pg-'+g);for(const [k,label,mn,mx,dv,div] of SL[g]){DEF[k]=dv/div;P[k]=dv/div;
@@ -134,6 +139,8 @@ for(const g in SL){const pg=$('pg-'+g);for(const [k,label,mn,mx,dv,div] of SL[g]
  inp.addEventListener('input',()=>{P[k]=inp.value/div;$('o-'+k).textContent=inp.value;schedule()});
  inp.addEventListener('dblclick',()=>{inp.value=dv;inp.dispatchEvent(new Event('input'))});
 }}
+{const pg=$('pg-person'),b=document.createElement('div');b.className='btns';b.innerHTML='<button class="tb" id="segBtn">Tách người lại</button>';pg.insertBefore(b,pg.children[1]);}
+{const n=document.createElement('p');n.className='note';n.textContent='Xoá phông, chỉnh nền, giữ màu da và mềm da dùng vùng người em tự tách. Mép tóc có thể kém hơn chế độ Chân dung của iPhone.';$('pg-person').append(n)}
 {const n=document.createElement('p');n.className='note';n.textContent='Chạm đúp vào thanh trượt để trả về mặc định. Độ nét xem chính xác nhất trên ảnh đã lưu.';$('pg-detail').append(n)}
 function setSlider(k,v){const s=SL_find(k);if(!s)return;const inp=$('s-'+k);inp.value=Math.round(v*s[5]);P[k]=inp.value/s[5];$('o-'+k).textContent=inp.value}
 function SL_find(k){for(const g in SL)for(const s of SL[g])if(s[0]===k)return s}
@@ -214,6 +221,11 @@ precision highp float;in vec2 vUv;out vec4 o;
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 toSrgb(vec3 c){c=max(c,0.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
+float skinW(vec3 sr,float m){vec3 c=toLin(sr);
+ float l=pow(max(.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,0.),1./3.),mm=pow(max(.2119034982*c.r+.6806995451*c.g+.1073969566*c.b,0.),1./3.),ss=pow(max(.0883024619*c.r+.2817188376*c.g+.6299787005*c.b,0.),1./3.);
+ float L=.2104542553*l+.793617785*mm-.0040720468*ss,a=1.9779984951*l-2.428592205*mm+.4505937099*ss,b=.0259040371*l+.7827717662*mm-.808675766*ss;
+ float C=length(vec2(a,b)),h=atan(b,a);
+ return m*smoothstep(.86,.97,cos(h-.85))*smoothstep(.02,.04,C)*(1.-smoothstep(.15,.22,C))*smoothstep(.2,.34,L);}
 `;
 const FS_DN=COMMON+`uniform sampler2D t;uniform vec2 tx;uniform float nl,nc;
 void main(){vec3 c0=texture(t,vUv).rgb;float y0=luma(c0);float sl=.012+.07*nl;
@@ -224,71 +236,112 @@ void main(){vec3 c0=texture(t,vUv).rgb;float y0=luma(c0);float sl=.012+.07*nl;
  float y=mix(y0,sy/wy,nl);vec2 c=mix(vec2(c0.b-y0,c0.r-y0),sc/wc,nc);
  float r=c.y+y,b=c.x+y,g=(y-.299*r-.114*b)/.587;o=vec4(clamp(vec3(r,g,b),0.,1.),1);}`;
 const FS_BLUR=COMMON+`uniform sampler2D t;uniform vec2 dir;
-void main(){vec3 s=texture(t,vUv).rgb*.2270270270;
- s+=(texture(t,vUv+dir*1.3846153846).rgb+texture(t,vUv-dir*1.3846153846).rgb)*.3162162162;
- s+=(texture(t,vUv+dir*3.2307692308).rgb+texture(t,vUv-dir*3.2307692308).rgb)*.0702702703;o=vec4(s,1);}`;
+void main(){vec4 s=texture(t,vUv)*.2270270270;
+ s+=(texture(t,vUv+dir*1.3846153846)+texture(t,vUv-dir*1.3846153846))*.3162162162;
+ s+=(texture(t,vUv+dir*3.2307692308)+texture(t,vUv-dir*3.2307692308))*.0702702703;o=s;}`;
 const FS_PRE=COMMON+`uniform sampler2D t;void main(){vec3 c=toLin(texture(t,vUv).rgb);float y=dot(c,vec3(.2126,.7152,.0722));vec3 b=c*smoothstep(.45,1.,y);o=vec4(sqrt(b),1);}`;
 const FS_COPY=COMMON+`uniform sampler2D t;void main(){o=vec4(texture(t,vUv).rgb,1);}`;
+// person / background separation
+const FS_FGB=COMMON+`uniform sampler2D tM,tI;uniform float inv;void main(){float m=texture(tM,vUv).r;if(inv>.5)m=1.-m;o=vec4(texture(tI,vUv).rgb*m,m);}`;
+const FS_MREF=COMMON+`uniform sampler2D tM,tI,tF,tB;
+void main(){float m=texture(tM,vUv).r;vec3 c=texture(tI,vUv).rgb;vec4 f=texture(tF,vUv),b=texture(tB,vUv);
+ float u=1.-abs(2.*m-1.);
+ if(u>.02&&f.a>.03&&b.a>.03){vec3 fc=f.rgb/f.a,bc=b.rgb/b.a,dv=fc-bc;float dd=dot(dv,dv);
+  if(dd>.003){float a=clamp(dot(c-bc,dv)/dd,0.,1.);m=mix(m,a,u*smoothstep(.003,.03,dd));}}
+ m=smoothstep(.04,.96,m);o=vec4(m,m,m,1);}`;
+const FS_BGP=COMMON+`uniform sampler2D tI,tM;uniform vec2 tx;
+void main(){vec3 c=(texture(tI,vUv+tx*vec2(-.5,-.5)).rgb+texture(tI,vUv+tx*vec2(.5,-.5)).rgb+texture(tI,vUv+tx*vec2(-.5,.5)).rgb+texture(tI,vUv+tx*vec2(.5,.5)).rgb)*.25;
+ float w=1.-texture(tM,vUv).r;w=w*w;o=vec4(c*w,w);}`;
+const FS_BOKEH=COMMON+`uniform sampler2D t;uniform vec2 tx;uniform float R;
+void main(){vec4 acc=vec4(0);float cov=0.;
+ for(int i=0;i<64;i++){float r=sqrt((float(i)+.5)/64.)*R;float th=float(i)*2.39996323;vec4 s=texture(t,vUv+vec2(cos(th),sin(th))*r*tx);
+  vec3 col=s.a>.002?s.rgb/s.a:vec3(0);float w=s.a*(1.+4.*smoothstep(.7,1.,luma(col)));acc+=vec4(col*w,w);cov+=s.a;}
+ o=acc.a>1e-4?vec4(acc.rgb/acc.a,clamp(cov/16.,0.,1.)):vec4(0);}`;
+const FS_SKD=COMMON+`uniform sampler2D t;uniform vec2 tx;
+void main(){vec3 c0=texture(t,vUv).rgb;vec3 acc=vec3(0);float ws=0.;
+ for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){vec3 s=texture(t,vUv+vec2(i,j)*tx*1.4).rgb;vec3 d=s-c0;float w=exp(-dot(d,d)/(2.*.055*.055))*exp(-float(i*i+j*j)/9.);acc+=s*w;ws+=w;}
+ o=vec4(acc/ws,1);}`;
+const FS_SKA=COMMON+`uniform sampler2D t,tS,tM;uniform vec2 tx,asp;uniform float amt;uniform vec3 eyes[6];
+void main(){vec3 c0=texture(t,vUv).rgb;float m=texture(tM,vUv).r;float w=skinW(c0,m)*amt;
+ for(int i=0;i<6;i++){vec3 e=eyes[i];if(e.z>0.){float d=length((vUv-e.xy)*asp)/e.z;w*=smoothstep(.75,1.35,d);}}
+ if(w<.005){o=vec4(c0,1);return;}
+ vec3 nb=(texture(t,vUv+vec2(tx.x,0)).rgb+texture(t,vUv-vec2(tx.x,0)).rgb+texture(t,vUv+vec2(0,tx.y)).rgb+texture(t,vUv-vec2(0,tx.y)).rgb)*.25;
+ vec3 sm=texture(tS,vUv).rgb+(c0-nb)*.4;
+ o=vec4(clamp(mix(c0,sm,clamp(w,0.,1.)*.92),0.,1.),1);}`;
 const FS_MAIN=COMMON+`
-uniform sampler2D tImg,tBlur,tBloom;uniform vec2 tx,uSize;
-uniform vec3 uGain;uniform float uSh,uHl,uClar,uSharp,uSR,uNoiseGate;
-uniform float uBlack,uWhite,uCon,uFade,uCeil,uSat,uVib,uGreen,uGreenHue,uTO,uHal,uGrain,uVig,uSplit,uMatch;
+uniform sampler2D tImg,tBlur,tBloom,tMask,tBg;uniform vec2 tx,uSize;
+uniform vec3 uGain,uBgGain,uPerGain;uniform float uSh,uHl,uClar,uSharp,uSR,uNoiseGate,uBgOn,uBgSat,uKeep;
+uniform float uBlack,uWhite,uCon,uFade,uCeil,uSat,uVib,uGreen,uGreenHue,uTO,uHal,uGrain,uVig,uSplit;
+uniform float uRay,uRayAng,uRayPos,uRayW,uRayN,uRayRb,uLeak;
 uniform vec2 uZs,uZm,uZh;
 vec3 lin2lab(vec3 c){float l=pow(max(.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,0.),1./3.),m=pow(max(.2119034982*c.r+.6806995451*c.g+.1073969566*c.b,0.),1./3.),s=pow(max(.0883024619*c.r+.2817188376*c.g+.6299787005*c.b,0.),1./3.);
  return vec3(.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s);}
 vec3 lab2lin(vec3 L){float l=L.x+.3963377774*L.y+.2158037573*L.z,m=L.x-.1055613458*L.y-.0638541728*L.z,s=L.x-.0894841775*L.y-1.291485548*L.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s);}
 float hash(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
+vec3 spec(float x){return clamp(abs(fract(x+vec3(0.,2./3.,1./3.))*6.-3.)-1.,0.,1.);}
+vec3 scr(vec3 c,vec3 l){c=max(c,0.);return c+l*(1.-min(c,1.));}
 void main(){vec2 uv=vUv;vec3 s=texture(tImg,uv).rgb;
  if(uv.x<uSplit){o=vec4(s,1);return;}
+ float mr=texture(tMask,uv).r;
+ float sk=skinW(s,mr);
  // sharpening detail (unsharp mask on luma)
  vec2 d=tx*uSR;
  vec3 nb=texture(tImg,uv+vec2(d.x,0)).rgb+texture(tImg,uv-vec2(d.x,0)).rgb+texture(tImg,uv+vec2(0,d.y)).rgb+texture(tImg,uv-vec2(0,d.y)).rgb;
  vec3 dg=texture(tImg,uv+d).rgb+texture(tImg,uv-d).rgb+texture(tImg,uv+vec2(d.x,-d.y)).rgb+texture(tImg,uv+vec2(-d.x,d.y)).rgb;
  float det=luma(s)-luma((4.*s+2.*nb+dg)/16.);
  det=clamp(det,-.07,.07)*smoothstep(uNoiseGate,uNoiseGate*3.+.004,abs(det));
- vec3 c=toLin(s)*uGain;
+ // background blur (bokeh)
+ if(uBgOn>.5){vec4 bk=texture(tBg,uv);float k=(1.-mr)*bk.a;s=mix(s,bk.rgb,k);det*=1.-k;}
+ vec3 c=toLin(s)*uGain*mix(uBgGain,uPerGain,mr);
  vec3 bl=toLin(texture(tBlur,uv).rgb)*uGain;float Lb=dot(bl,vec3(.2126,.7152,.0722));
  float pb=pow(max(Lb,1e-6),1./3.);
  float g=uSh*1.5*(1.-smoothstep(.12,.62,pb))+uHl*1.3*smoothstep(.5,1.,pb);
  c*=exp2(g);
- vec3 lab=lin2lab(c);float L=lab.x;
+ vec3 lab=lin2lab(c);float L=lab.x;vec2 ab0=lab.yz;
  float Lbp=pow(max(Lb*exp2(g),1e-6),1./3.);
- L+=uClar*(L-Lbp)*1.2*clamp(4.*L*(1.-L),0.,1.);
+ L+=uClar*(L-Lbp)*1.2*clamp(4.*L*(1.-L),0.,1.)*(1.-.6*sk);
  L=(L-uBlack)/(uWhite-uBlack);
  L=L<.82?L:.82+.18*tanh((L-.82)/.18);L=clamp(L,0.,1.);
  float sc=L*L*(3.-2.*L);L=uCon>0.?mix(L,sc,uCon):mix(L,.5+(L-.5)*.55,-uCon);
  float wS=1.-smoothstep(.05,.5,L),wH=smoothstep(.45,.85,L),wM=max(0.,1.-wS-wH);
  vec2 ab=lab.yz;float C=length(ab);float h=atan(ab.y,ab.x);
- // greens: soften and push toward teal
  float wg=smoothstep(.3,1.,cos(h-2.4))*smoothstep(.01,.04,C);
  h+=uGreenHue*.45*wg;C*=1.+uGreen*wg;
- // vibrance / saturation (skin protected)
  float skin=smoothstep(.55,1.,cos(h-1.05));
- C*=uSat*(1.+uVib*(1.-smoothstep(0.,.16,C))*(1.-.6*skin));
+ C*=uSat*mix(uBgSat,1.,mr)*(1.+uVib*(1.-smoothstep(0.,.16,C))*(1.-.6*skin));
  ab=vec2(cos(h),sin(h))*C;
- // teal & orange
  float warm=smoothstep(.2,.9,cos(h-1.0));
  ab+=uTO*C*(warm*vec2(.18,.24)+(1.-warm)*vec2(-.16,-.2));
- // tonal colour grade
  ab+=wS*uZs+wM*uZm+wH*uZh;
+ // keep natural skin colour under strong looks
+ ab=mix(ab,ab0*1.02,clamp(sk*uKeep,0.,1.)*.85);
  L+=uSharp*det*2.2;
  L=mix(uFade,uCeil,clamp(L,0.,1.));
  c=lab2lin(vec3(L,ab));
  float y=dot(c,vec3(.2126,.7152,.0722));float mn=min(c.r,min(c.g,c.b));if(mn<0.)c=mix(vec3(y),c,y/(y-mn+1e-5));
  vec3 bloom=texture(tBloom,uv).rgb;bloom*=bloom;c+=bloom*uGain*vec3(1.,.55,.38)*uHal*1.6;
- vec2 q=(uv-.5)*vec2(uSize.x/max(uSize.x,uSize.y),uSize.y/max(uSize.x,uSize.y))*2.;
- c*=1.-uVig*.55*smoothstep(.35,1.25,length(q));
+ vec2 q=(uv-.5)*vec2(uSize.x/max(uSize.x,uSize.y),uSize.y/max(uSize.x,uSize.y));
+ // sun streaks with rainbow edges, light leak
+ if(uRay>0.||uLeak>0.){float a=radians(uRayAng);vec2 dS=vec2(sin(a),cos(a)),n=vec2(cos(a),-sin(a));
+  if(uRay>0.){float t=dot(q,dS),fall=.45+.55*smoothstep(.75,-.55,t);vec3 add=vec3(0);
+   for(int i=0;i<4;i++){if(float(i)>=uRayN)break;float off=(float(i)-(uRayN-1.)*.5)*uRayW*2.4;
+    float e=(dot(q,n)-uRayPos*.45-off)/max(uRayW*.5,.005);
+    add+=exp(-e*e*2.2)*vec3(1.,.84,.62)*1.15;
+    float ae=abs(e);add+=uRayRb*exp(-pow((ae-1.05)/.32,2.))*spec((ae-.7)*.9)*.55;}
+   c=scr(c,add*fall*uRay);}
+  if(uLeak>0.){vec2 or=-dS*.62;float r=length(q-or);vec3 lk=exp(-r*r*3.)*vec3(1.,.52,.22)+exp(-pow(length(q-or*.4),2.)*14.)*vec3(1.,.3,.35)*.35;c=scr(c,lk*uLeak*.95);}}
+ c*=1.-uVig*.55*smoothstep(.35,1.25,length(q*2.));
  vec3 sr=toSrgb(c);
- float n=hash(floor(uv*uSize/max(1.,uSize.x/1800.)))-.5;
- sr+=n*uGrain*.09*(.4+2.4*luma(sr)*(1.-luma(sr)));
+ float n2=hash(floor(uv*uSize/max(1.,uSize.x/1800.)))-.5;
+ sr+=n2*uGrain*.09*(.4+2.4*luma(sr)*(1.-luma(sr)));
  sr+=(hash(uv*uSize+7.)-.5)/255.;
  o=vec4(clamp(sr,0.,1.),1);}`;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 function prog(fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}return{p,u}}
 let PR;
-if(gl){PR={dn:prog(FS_DN),blur:prog(FS_BLUR),pre:prog(FS_PRE),copy:prog(FS_COPY),main:prog(FS_MAIN)};
+if(gl){PR={dn:prog(FS_DN),blur:prog(FS_BLUR),pre:prog(FS_PRE),copy:prog(FS_COPY),main:prog(FS_MAIN),fgb:prog(FS_FGB),mref:prog(FS_MREF),bgp:prog(FS_BGP),bokeh:prog(FS_BOKEH),skd:prog(FS_SKD),ska:prog(FS_SKA)};
  const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);}
 const MAXT=gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):4096;
@@ -298,6 +351,11 @@ function tex(src,w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t)
  if(src)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  return t}
 function target(w,h){const t=tex(null,w,h);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f,w,h}}
+function texR8(data,w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,w,h,0,gl.RED,gl.UNSIGNED_BYTE,data);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);return t}
+const WHITE=gl?texR8(new Uint8Array([255]),1,1):null;
 function freeT(x){if(!x)return;if(x.f)gl.deleteFramebuffer(x.f);if(x.t)gl.deleteTexture(x.t)}
 function bindT(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)}
 function draw(pr,fb,w,h,flip,setU){gl.bindFramebuffer(gl.FRAMEBUFFER,fb?fb.f:null);gl.viewport(0,0,w,h);gl.useProgram(pr.p);gl.uniform1f(pr.u.uFlip,flip?1:0);setU(pr.u);gl.drawArrays(gl.TRIANGLES,0,3)}
@@ -306,6 +364,7 @@ function blurPass(src,tmp,dst,step){
  draw(PR.blur,dst,dst.w,dst.h,0,u=>{bindT(0,tmp.t);gl.uniform1i(u.t,0);gl.uniform2f(u.dir,0,step/dst.h)})}
 
 /* ---------- State ---------- */
+let MASK=null,maskRawT=null,maskVer=0,segState='none',segJob=0,CP={};
 let IMG=null,FULLW=0,FULLH=0,texPrev=null,PW=0,PH=0,texSmall=null,SW=0,SH=0,blurT=null,bloomT=null,tmpT=null,dnT=null,autoOn=true,split=-1,holding=false;
 function canvasFrom(img,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,w,h);return c}
 function fit(w,h,m){const s=Math.min(1,m/Math.max(w,h));return[Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s))]}
@@ -313,7 +372,7 @@ function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectUR
 
 async function openFile(file){if(!file||!gl)return;busy(true,'Đang mở ảnh…');
  try{const {im,u}=await loadImg(file);if(IMG&&IMG.u)URL.revokeObjectURL(IMG.u);IMG={im,u,name:file.name||'anh'};FULLW=im.naturalWidth;FULLH=im.naturalHeight;
-if(texPrev)gl.deleteTexture(texPrev);if(texSmall)gl.deleteTexture(texSmall);[blurT,bloomT,tmpT,dnT].forEach(freeT);dnT=null;
+if(texPrev)gl.deleteTexture(texPrev);if(texSmall)gl.deleteTexture(texSmall);[blurT,bloomT,tmpT,dnT].forEach(freeT);dnT=null;clearCache(CP);if(maskRawT)gl.deleteTexture(maskRawT);maskRawT=null;MASK=null;maskVer++;segState='none';
   const pm=Math.min(2048,MAXT);[PW,PH]=fit(FULLW,FULLH,Math.min(pm,Math.round(Math.max(innerWidth,innerHeight)*Math.min(devicePixelRatio||1,3))));
   texPrev=tex(canvasFrom(im,PW,PH));
   [SW,SH]=fit(FULLW,FULLH,512);const sc=canvasFrom(im,SW,SH);texSmall=tex(sc);PX=sc.getContext('2d').getImageData(0,0,SW,SH).data;
@@ -327,6 +386,7 @@ if(texPrev)gl.deleteTexture(texPrev);if(texSmall)gl.deleteTexture(texSmall);[blu
   cv.width=PW;cv.height=PH;
   $('empty').hidden=true;$('box').hidden=false;$('panel').hidden=false;['cmpBtn','resetBtn','saveBtn','hold'].forEach(i=>$(i).hidden=false);
   applyAuto(autoOn);layout();buildThumbs();render();
+  setTimeout(()=>segment(),60);
  }catch(e){console.error(e);toast('Không mở được ảnh này. Anh thử ảnh khác nhé.')}
  busy(false)}
 
@@ -347,30 +407,87 @@ function uniforms(lk,k){
  else{zs=mul(L.sh||[0,0],k);zm=mul(L.mid||[0,0],k);zh=mul(L.hi||[0,0],k)}
  return{G,black:a.black,white:a.white,sh:P.shadows,hl:P.highlights,clar:P.clarity+(L.clarity||0)*k,con:clamp(P.contrast+(L.contrast||0)*k,-1,1),
   fade:clamp(fade+P.fade*.18,0,.3),ceil,sat:Math.max(0,sat*(1+P.saturation)),vib:P.vibrance+(L.vib||0)*k,green:clamp(P.green*-.6+(L.green||0)*k,-1,1),greenHue:(L.greenHue||0)*k+Math.max(0,P.green)*.5,
-  to:(L.to||0)*k,hal:P.halation+(L.halation||0)*k,grain:P.grain+(L.grain||0)*k,vig:P.vignette+(L.vignette||0)*k,zs,zm,zh}}
+  to:(L.to||0)*k,hal:P.halation+(L.halation||0)*k,grain:P.grain+(L.grain||0)*k,vig:P.vignette+(L.vignette||0)*k,zs,zm,zh,
+  bgG:[Math.exp(P.bgTemp*.3),1,Math.exp(-P.bgTemp*.3)].map(v=>v*Math.pow(2,P.bgExp*1.5)),perG:[Math.exp(P.perTemp*.22),1,Math.exp(-P.perTemp*.22)].map(v=>v*Math.pow(2,P.perExp*1.2)),
+  bgSat:Math.max(0,1+P.bgSat),keep:(sat*(1+P.saturation)>.05)?P.keep:0}}
 
-function runMain(srcTex,w,h,fullW,toScreen,lk,k,splitX){const U=uniforms(lk,k);
+function runMain(srcTex,w,h,fullW,lk,k,splitX,ex){const U=uniforms(lk,k);ex=ex||{};
  // sharpen radius in pixels of the full image, shown proportionally on smaller renders
  const sr=Math.max(1,P.radius*Math.max(1,fullW/4032)*w/Math.max(1,fullW));
- draw(PR.main,null,w,h,1,u=>{bindT(0,srcTex);bindT(1,blurT.t);bindT(2,bloomT.t);gl.uniform1i(u.tImg,0);gl.uniform1i(u.tBlur,1);gl.uniform1i(u.tBloom,2);
+ draw(PR.main,null,w,h,1,u=>{bindT(0,srcTex);bindT(1,blurT.t);bindT(2,bloomT.t);bindT(3,ex.mask||WHITE);bindT(4,ex.bg||WHITE);
+  gl.uniform1i(u.tImg,0);gl.uniform1i(u.tBlur,1);gl.uniform1i(u.tBloom,2);gl.uniform1i(u.tMask,3);gl.uniform1i(u.tBg,4);
   gl.uniform2f(u.tx,1/w,1/h);gl.uniform2f(u.uSize,w,h);gl.uniform3f(u.uGain,...U.G);gl.uniform1f(u.uSh,U.sh);gl.uniform1f(u.uHl,U.hl);gl.uniform1f(u.uClar,U.clar);
   gl.uniform1f(u.uSharp,P.sharpen);gl.uniform1f(u.uSR,sr);gl.uniform1f(u.uNoiseGate,.002+.01*P.nrL);
   gl.uniform1f(u.uBlack,U.black);gl.uniform1f(u.uWhite,U.white);gl.uniform1f(u.uCon,U.con);gl.uniform1f(u.uFade,U.fade);gl.uniform1f(u.uCeil,U.ceil);gl.uniform1f(u.uSat,U.sat);gl.uniform1f(u.uVib,U.vib);
   gl.uniform1f(u.uGreen,U.green);gl.uniform1f(u.uGreenHue,U.greenHue);gl.uniform1f(u.uTO,U.to);gl.uniform1f(u.uHal,U.hal);gl.uniform1f(u.uGrain,U.grain);gl.uniform1f(u.uVig,U.vig);gl.uniform1f(u.uSplit,splitX);
-  gl.uniform2f(u.uZs,...U.zs);gl.uniform2f(u.uZm,...U.zm);gl.uniform2f(u.uZh,...U.zh)})}
+  gl.uniform2f(u.uZs,...U.zs);gl.uniform2f(u.uZm,...U.zm);gl.uniform2f(u.uZh,...U.zh);
+  const hasM=!!ex.mask;gl.uniform1f(u.uBgOn,ex.bg?1:0);gl.uniform3f(u.uBgGain,...(hasM?U.bgG:[1,1,1]));gl.uniform3f(u.uPerGain,...(hasM?U.perG:[1,1,1]));gl.uniform1f(u.uBgSat,hasM?U.bgSat:1);gl.uniform1f(u.uKeep,hasM?U.keep:0);
+  gl.uniform1f(u.uRay,ex.noFx?0:P.ray);gl.uniform1f(u.uRayAng,P.rayAng);gl.uniform1f(u.uRayPos,P.rayPos);gl.uniform1f(u.uRayW,P.rayW);gl.uniform1f(u.uRayN,P.rayN);gl.uniform1f(u.uRayRb,P.rayRb);gl.uniform1f(u.uLeak,ex.noFx?0:P.leak)})}
 function denoise(srcTex,w,h,dst){draw(PR.dn,dst,w,h,0,u=>{bindT(0,srcTex);gl.uniform1i(u.t,0);gl.uniform2f(u.tx,1/w,1/h);gl.uniform1f(u.nl,P.nrL);gl.uniform1f(u.nc,P.nrC)})}
+
+/* ---------- Render pipeline with cached passes ---------- */
+function clearCache(K){for(const n in K){freeT(K[n].t);delete K[n]}}
+function cached(K,name,key,w,h,fn){let e=K[name];if(e&&e.key===key&&e.t.w===w&&e.t.h===h)return e.t;
+ if(!e||e.t.w!==w||e.t.h!==h){if(e)freeT(e.t);e=K[name]={t:target(w,h),key:null}}fn(e.t);e.key=key;return e.t}
+function tmpOf(K,w,h){return cached(K,'tmp'+w+'x'+h,'tmp',w,h,()=>{})}
+function drop(K,name){if(K[name]){freeT(K[name].t);delete K[name]}}
+// base: texture at w×h; returns textures for the main pass
+function pipeline(K,base,w,h,exp){
+ const out={img:base,mask:null,bg:null};const hasM=!!(MASK&&maskRawT);
+ if(hasM){const [qw,qh]=fit(w,h,384),tq=tmpOf(K,qw,qh),st=Math.max(2,qw/60);
+  const fg=cached(K,'fg',maskVer,qw,qh,t=>{draw(PR.fgb,t,qw,qh,0,u=>{bindT(0,maskRawT);bindT(1,base);gl.uniform1i(u.tM,0);gl.uniform1i(u.tI,1);gl.uniform1f(u.inv,0)});blurPass(t.t,tq,t,st);blurPass(t.t,tq,t,st)});
+  const bg=cached(K,'bgc',maskVer,qw,qh,t=>{draw(PR.fgb,t,qw,qh,0,u=>{bindT(0,maskRawT);bindT(1,base);gl.uniform1i(u.tM,0);gl.uniform1i(u.tI,1);gl.uniform1f(u.inv,1)});blurPass(t.t,tq,t,st);blurPass(t.t,tq,t,st)});
+  out.mask=cached(K,'mask',maskVer,w,h,t=>draw(PR.mref,t,w,h,0,u=>{bindT(0,maskRawT);bindT(1,base);bindT(2,fg.t);bindT(3,bg.t);gl.uniform1i(u.tM,0);gl.uniform1i(u.tI,1);gl.uniform1i(u.tF,2);gl.uniform1i(u.tB,3)})).t;
+  if(exp){drop(K,'fg');drop(K,'bgc');drop(K,'tmp'+qw+'x'+qh)}}
+ const nr=P.nrL>0||P.nrC>0,dk=P.nrL+','+P.nrC;
+ if(nr){out.img=cached(K,'dn',dk,w,h,t=>denoise(base,w,h,t)).t;if(exp&&K.freeBase)K.freeBase()}
+ if(hasM&&P.smooth>0){
+  const ed=Math.max(8,(MASK.eyeDist||.06)*Math.max(w,h));const sk=clamp(48/ed,.08,1);const sw=Math.max(8,Math.round(w*sk)),sh2=Math.max(8,Math.round(h*sk));
+  const key=maskVer+'|'+dk+'|'+P.smooth;const srcI=out.img;
+  const sm=cached(K,'skd',maskVer+'|'+dk,sw,sh2,t=>{const tq=tmpOf(K,sw,sh2);draw(PR.copy,tq,sw,sh2,0,u=>{bindT(0,srcI);gl.uniform1i(u.t,0)});draw(PR.skd,t,sw,sh2,0,u=>{bindT(0,tq.t);gl.uniform1i(u.t,0);gl.uniform2f(u.tx,1/sw,1/sh2)});
+   draw(PR.skd,tq,sw,sh2,0,u=>{bindT(0,t.t);gl.uniform1i(u.t,0);gl.uniform2f(u.tx,1/sw,1/sh2)});draw(PR.copy,t,sw,sh2,0,u=>{bindT(0,tq.t);gl.uniform1i(u.t,0)})});
+  const m=Math.max(w,h),eyes=new Float32Array(18);(MASK.eyes||[]).slice(0,6).forEach((e,i)=>{eyes[i*3]=e[0];eyes[i*3+1]=e[1];eyes[i*3+2]=e[2]});
+  const outT=cached(K,'ska',key,w,h,t=>draw(PR.ska,t,w,h,0,u=>{bindT(0,srcI);bindT(1,sm.t);bindT(2,out.mask);gl.uniform1i(u.t,0);gl.uniform1i(u.tS,1);gl.uniform1i(u.tM,2);
+   gl.uniform2f(u.tx,1/w,1/h);gl.uniform2f(u.asp,w/m,h/m);gl.uniform1f(u.amt,P.smooth);gl.uniform3fv(u['eyes[0]'],eyes)}));
+  out.img=outT.t;if(exp){drop(K,'skd');drop(K,'dn');if(K.freeBase)K.freeBase()}}
+ if(hasM&&P.blur>0){const [bw,bh]=fit(w,h,Math.max(256,Math.round(Math.max(w,h)/4))),R=P.blur*.05*Math.max(bw,bh);
+  const key=maskVer+'|'+dk+'|'+P.smooth+'|'+P.blur,srcI=out.img;
+  const pre=cached(K,'bgp',key,bw,bh,t=>{draw(PR.bgp,t,bw,bh,0,u=>{bindT(0,srcI);bindT(1,out.mask);gl.uniform1i(u.tI,0);gl.uniform1i(u.tM,1);gl.uniform2f(u.tx,1/w,1/h)});
+   const tq=tmpOf(K,bw,bh);blurPass(t.t,tq,t,Math.max(1,R/7))});
+  out.bg=cached(K,'bok',key,bw,bh,t=>draw(PR.bokeh,t,bw,bh,0,u=>{bindT(0,pre.t);gl.uniform1i(u.t,0);gl.uniform2f(u.tx,1/bw,1/bh);gl.uniform1f(u.R,R)})).t;
+  if(exp){drop(K,'bgp')}}
+ return out}
 
 let raf=0;function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
 function render(){if(!texPrev)return;if(cv.width!==PW||cv.height!==PH){cv.width=PW;cv.height=PH}
- let src=texPrev;if(P.nrL>0||P.nrC>0){if(!dnT||dnT.w!==PW||dnT.h!==PH){freeT(dnT);dnT=target(PW,PH)}denoise(texPrev,PW,PH,dnT);src=dnT.t}
- runMain(src,PW,PH,FULLW,true,look,lookK,holding?2:(split<0?-1:split));
+ const r=pipeline(CP,texPrev,PW,PH,false);
+ runMain(r.img,PW,PH,FULLW,look,lookK,holding?2:(split<0?-1:split),r);
  const sp=$('split');sp.hidden=split<0||holding;$('labL').hidden=split<0||holding;$('labR').hidden=split<0||holding;if(split>=0)sp.style.left=(split*cv.clientWidth-1)+'px'}
+
+/* ---------- Tách người (MediaPipe, chạy ngay trong máy) ---------- */
+let PL=null,plP=null;
+function loadPL(){if(PL)return Promise.resolve(PL);if(plP)return plP;
+ plP=(async()=>{const base=new URL('../mp/',location.href).href;const m=await import(base+'vision_bundle.mjs');
+  const fs=await m.FilesetResolver.forVisionTasks(base.slice(0,-1));
+  const opt=d=>({baseOptions:{modelAssetPath:base+'pose_landmarker_lite.task',delegate:d},runningMode:'IMAGE',numPoses:4,outputSegmentationMasks:true,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4});
+  try{PL=await m.PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){PL=await m.PoseLandmarker.createFromOptions(fs,opt('CPU'))}return PL})();
+ plP.catch(()=>{plP=null});return plP}
+function syncSeg(){const n=$('segNote');if(!n)return;
+ n.textContent=segState==='loading'?'Đang tìm người trong ảnh (lần đầu tải bộ nhận người khoảng 20 MB)…':segState==='ok'?`Đã tách ${MASK.n} người khỏi nền. Kéo các thanh dưới đây để chỉnh riêng người và nền.`:segState==='noperson'?'Em không thấy người trong ảnh này nên các chỉnh riêng người và nền chưa dùng được.':segState==='fail'?'Không tải được bộ nhận người. Anh kiểm tra mạng rồi bấm Tách người lại.':'Chưa tách người.'}
+async function segment(){if(!IMG||!gl)return;const job=++segJob;segState='loading';syncSeg();
+ try{await loadPL();if(job!==segJob)return;const [w,h]=fit(FULLW,FULLH,1024);const c=canvasFrom(IMG.im,w,h);
+  const r=PL.detect(c);if(job!==segJob)return;const ms=r.segmentationMasks||[];
+  if(!ms.length){segState='noperson';syncSeg();return}
+  const out=new Uint8Array(w*h);for(const mk of ms){const f=mk.getAsFloat32Array();for(let i=0;i<f.length&&i<out.length;i++){const v=f[i]*255;if(v>out[i])out[i]=v}try{mk.close()}catch(_){}}
+  const eyes=[];let ed=0;for(const lm of (r.landmarks||[])){const a=lm[2],b=lm[5];if(!a||!b)continue;const d=Math.hypot((a.x-b.x)*w,(a.y-b.y)*h)/Math.max(w,h);if(d<.004)continue;ed=Math.max(ed,d);eyes.push([a.x,a.y,d*.42],[b.x,b.y,d*.42])}
+  if(maskRawT)gl.deleteTexture(maskRawT);maskRawT=texR8(out,w,h);MASK={w,h,eyes,eyeDist:ed||.06,n:ms.length};maskVer++;segState='ok';syncSeg();schedule();
+ }catch(e){console.error(e);if(job===segJob){segState='fail';syncSeg()}}}
 
 /* ---------- Thumbnails ---------- */
 function buildThumbs(){const box=$('looks');box.innerHTML='';const L=allLooks();const [tw,th]=fit(SW,SH,150);
  cv.width=tw;cv.height=th;
  for(const lk of L){const b=document.createElement('button');b.className='lk'+(lk.id===look.id?' on':'');const c=document.createElement('canvas');c.width=tw;c.height=th;
-  runMain(texSmall,tw,th,tw,true,lk,.85,-1);c.getContext('2d').drawImage(cv,0,0);
+  runMain(texSmall,tw,th,tw,lk,.85,-1,{noFx:true});c.getContext('2d').drawImage(cv,0,0);
   b.append(c);b.append(document.createTextNode(lk.name));b.addEventListener('click',()=>{look=lk;box.querySelectorAll('.lk').forEach(x=>x.classList.toggle('on',x===b));schedule()});box.append(b)}
  const add=document.createElement('button');add.className='lk';add.innerHTML='<span class="ph">+</span>Học tông từ ảnh mẫu';add.addEventListener('click',()=>$('refFile').click());box.append(add);
  cv.width=PW;cv.height=PH}
@@ -400,22 +517,24 @@ $('refFile').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
  catch(err){toast('Không đọc được ảnh mẫu này.')}busy(false)});
 
 async function save(){if(!IMG)return;busy(true,'Đang xuất ảnh độ phân giải gốc…');await new Promise(r=>setTimeout(r,30));
- let fullTex=null,fdn=null,note='';
+ const K={};let fullTex=null,note='';
  try{const MAXA=16777216;let [w,h]=[FULLW,FULLH];if(w*h>MAXA){const s=Math.sqrt(MAXA/(w*h))*.995;w=Math.floor(w*s);h=Math.floor(h*s);note=` (thu còn ${w}×${h} do giới hạn của Safari)`}
   if(Math.max(w,h)>MAXT){[w,h]=fit(w,h,MAXT);note=` (thu còn ${w}×${h})`}
   let c=canvasFrom(IMG.im,w,h);fullTex=tex(c);c.width=c.height=0;c=null;
-  let src=fullTex;if(P.nrL>0||P.nrC>0){fdn=target(w,h);denoise(fullTex,w,h,fdn);src=fdn.t}
+  K.freeBase=()=>{if(fullTex){gl.deleteTexture(fullTex);fullTex=null}};
+  const r=pipeline(K,fullTex,w,h,true);
   cv.width=w;cv.height=h;if(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)throw new Error('buffer');
-  runMain(src,w,h,FULLW,true,look,lookK,-1);
-  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95));if(!blob)throw new Error('blob');
+  runMain(r.img,w,h,FULLW,look,lookK,-1,r);
+  const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.95));if(!blob)throw new Error('blob');
   const d=new Date(),pad=n=>String(n).padStart(2,'0');const name=`THouse_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.jpg`;
-  cv.width=PW;cv.height=PH;if(fdn)freeT(fdn);if(fullTex)gl.deleteTexture(fullTex);fdn=fullTex=null;render();busy(false);
+  clearCache(K);if(fullTex)gl.deleteTexture(fullTex);fullTex=null;cv.width=PW;cv.height=PH;render();busy(false);
   const file=new File([blob],name,{type:'image/jpeg'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast('Xong'+note);return}catch(e){if(e&&e.name==='AbortError')return}}
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Đã lưu ảnh'+note);
  }catch(e){console.error(e);toast('Máy không đủ bộ nhớ để xuất cỡ gốc. Anh đóng bớt ứng dụng rồi thử lại nhé.',4000)}
- finally{if(fdn)freeT(fdn);if(fullTex)gl.deleteTexture(fullTex);if(cv.width!==PW){cv.width=PW;cv.height=PH;render()}busy(false)}}
+ finally{clearCache(K);if(fullTex)gl.deleteTexture(fullTex);if(cv.width!==PW){cv.width=PW;cv.height=PH;render()}busy(false)}}
 $('saveBtn').addEventListener('click',save);
+$('segBtn').addEventListener('click',()=>segment());
 </script>
 </body>
 </html>

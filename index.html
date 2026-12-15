@@ -36,6 +36,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 #score b{flex:none;min-width:3.8em;text-align:center;padding:4px 8px;border-radius:9px;background:#3a3a40;font-variant-numeric:tabular-nums}
 #score.ok b{background:#22c55e;color:#06210f}#score.mid b{background:var(--acc);color:#141414}
 #score span{flex:1}
+#light{position:absolute;left:8px;right:8px;bottom:62px;background:rgba(10,10,12,.74);border-radius:12px;padding:7px 11px;font-size:13px;line-height:1.4;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#light b{color:var(--acc);font-weight:600}
+#gold{position:fixed;inset:0;z-index:21;background:rgba(5,5,6,.9);display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+#gold .gsh{width:100%;max-width:420px;background:var(--pan);border-radius:18px;padding:18px 16px;display:grid;gap:12px}
+#gold h2{margin:0;font-size:18px}
+#gNow{font-size:15px;line-height:1.45}
+#gNow b{color:var(--acc)}
+.grow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;border-top:1px solid #2a2a30}
+.grow span:last-child{font-variant-numeric:tabular-nums;color:var(--mut)}
+#gold .note{font-size:12.5px;color:var(--mut);margin:0;line-height:1.45}
 #level{position:absolute;left:10%;right:10%;top:50%;height:0;pointer-events:none}
 #level i{position:absolute;left:0;right:0;top:-1px;height:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform-origin:50% 50%}
 #level::before,#level::after{content:"";position:absolute;top:-1px;width:14%;height:2px;background:var(--acc)}
@@ -111,6 +121,9 @@ input[type=range]{width:100%;height:30px;accent-color:var(--acc);background:none
     <button class="tb" id="bRatio">Khung <b>3:4</b></button>
     <button class="tb" id="bTimer">Hẹn giờ <b>Tắt</b></button>
     <button class="tb" id="bLevel">Cân bằng</button>
+    <button class="tb" id="bFace">Đo sáng mặt</button>
+    <button class="tb" id="bLight">Gợi ý sáng</button>
+    <button class="tb" id="bGold">Giờ vàng</button>
   </header>
   <main id="stage">
     <div id="box" hidden>
@@ -120,6 +133,7 @@ input[type=range]{width:100%;height:30px;accent-color:var(--acc);background:none
       <div id="level" hidden><i></i><em id="lvlTxt"></em></div>
       <div id="tip" hidden><p id="tipT"></p><button id="tipX" aria-label="Ẩn gợi ý">×</button></div>
       <div id="score" hidden><b id="scN">–</b><span id="scT"></span></div>
+      <div id="light" hidden></div>
       <div id="count"></div>
       <div id="flash"></div>
     </div>
@@ -180,6 +194,15 @@ input[type=range]{width:100%;height:30px;accent-color:var(--acc);background:none
     <button id="shoot" aria-label="Chụp"><span><svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
     <button class="side r" id="bAlt" hidden></button>
   </footer>
+</div>
+<div id="gold" hidden>
+  <div class="gsh">
+    <h2>Giờ vàng hôm nay</h2>
+    <div id="gNow">Đang lấy vị trí…</div>
+    <div id="gList"></div>
+    <p class="note">Vị trí chỉ dùng để tính giờ mặt trời ngay trên máy, không lưu lại và không gửi đi đâu.</p>
+    <button class="big" id="gClose">Đóng</button>
+  </div>
 </div>
 <div id="result" hidden>
   <div class="sheet">
@@ -278,7 +301,9 @@ const st={comp:-1,fr:'full',tx:null,gflip:false,hz:0,pitchT:null,det:!inFrame,au
 const ADJ=[['exp','Sáng',-100,100,1],['con','Tương phản',-50,50,1],['temp','Nhiệt độ màu',-100,100,1],['sat','Bão hoà',-100,100,1],['grain','Hạt phim',0,100,1],['vig','Tối góc',0,100,1],['rot','Xoay thẳng',-15,15,.1]];
 try{const s=JSON.parse(localStorage.getItem('mayanh')||'null');if(s){for(const k of ['grid','ratio','timer','preset'])if(typeof s[k]==='number')st[k]=s[k];if(s.ps)st.ps.op=s.ps.op||.6;if(typeof s.det==='boolean'&&!inFrame)st.det=s.det;if(typeof s.autoShot==='boolean')st.autoShot=s.autoShot;if(['full','34','half','close'].includes(s.fr))st.fr=s.fr}}catch(e){}
 if(st.preset>=PRESETS.length)st.preset=0;
-const save=()=>{try{localStorage.setItem('mayanh',JSON.stringify({grid:st.grid,ratio:st.ratio,timer:st.timer,preset:st.preset,ps:{op:st.ps.op},det:st.det,autoShot:st.autoShot,fr:st.fr}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('mayanh',JSON.stringify({grid:st.grid,ratio:st.ratio,timer:st.timer,preset:st.preset,ps:{op:st.ps.op},det:st.det,autoShot:st.autoShot,fr:st.fr,face:st.face,light:st.light}))}catch(e){}};
+st.face=false;st.light=false;st.fev=0;
+try{const s=JSON.parse(localStorage.getItem('mayanh')||'null');if(s&&!inFrame){st.face=s.face===true;st.light=s.light===true}}catch(e){}
 
 const box=$('#box'),stage=$('#stage'),view=$('#view'),ov=$('#ov'),video=$('#vid');
 const src=document.createElement('canvas');
@@ -337,7 +362,7 @@ function render(G,W,H,sw,sh,o){
  gl.uniformMatrix3fv(U.uX,false,[x[0],x[3],x[6],x[1],x[4],x[7],x[2],x[5],x[8]]);
  gl.uniform3fv(U.uL,P.l);gl.uniform3fv(U.uSh,P.sh);gl.uniform3fv(U.uHi,P.hi);
  gl.uniform1f(U.uE,P.e);gl.uniform1f(U.uC,P.c);gl.uniform1f(U.uCv,P.cv);gl.uniform1f(U.uSa,P.sa);gl.uniform1f(U.uTe,P.te);gl.uniform1f(U.uTi,P.ti);gl.uniform1f(U.uBW,P.bw);gl.uniform1f(U.uG,P.g);gl.uniform1f(U.uV,P.v);
- gl.uniform1f(U.uA,A.amt/100);gl.uniform1f(U.vE,A.exp/100*1.2);gl.uniform1f(U.vC,1+A.con/100);gl.uniform1f(U.vTe,A.temp/100*.5);gl.uniform1f(U.vSa,1+A.sat/100);gl.uniform1f(U.vG,A.grain/100);gl.uniform1f(U.vV,A.vig/100*.7);
+ gl.uniform1f(U.uA,A.amt/100);gl.uniform1f(U.vE,A.exp/100*1.2+(o.fev!=null?o.fev:(st.face?st.fev:0)));gl.uniform1f(U.vC,1+A.con/100);gl.uniform1f(U.vTe,A.temp/100*.5);gl.uniform1f(U.vSa,1+A.sat/100);gl.uniform1f(U.vG,A.grain/100);gl.uniform1f(U.vV,A.vig/100*.7);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 }
 let V=null,E=null;
@@ -515,7 +540,7 @@ async function loadFile(file){
  try{const img=new Image();img.src=url;await img.decode();
   let w=img.naturalWidth,h=img.naturalHeight;const m=Math.min(1,(V?V.maxTex:4096)/Math.max(w,h),Math.sqrt(16e6/(w*h)));
   src.width=Math.round(w*m);src.height=Math.round(h*m);src.getContext('2d').drawImage(img,0,0,src.width,src.height);
-  st.mirror=false;st.adj.rot=0;st.adj.zm=100;st.adj.px=0;st.adj.py=0;syncAdj();setMode('photo');
+  st.mirror=false;st.fev=0;lm0=null;st.adj.rot=0;st.adj.zm=100;st.adj.px=0;st.adj.py=0;syncAdj();setMode('photo');
  }catch(e){toast('Không đọc được ảnh này. Thử ảnh JPG hoặc chụp lại.',4000)}
  finally{URL.revokeObjectURL(url)}}
 $('#fCam').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
@@ -530,7 +555,7 @@ function setMode(m){
  const alt=$('#bAlt');alt.hidden=m==='idle';alt.textContent=m==='live'?'Đổi camera':'Chụp lại';
  $('#level').hidden=!(st.level&&m==='live');
  if(m==='idle')drawHero();
- layout();showTip();updThumbs();dirty=true;detR=null;drawDet();syncScore();if(m==='photo'&&st.det&&!inFrame)photoDet().catch(plFail);if(m==='live'&&st.det&&!inFrame)loadPL().catch(plFail)}
+ layout();showTip();updThumbs();dirty=true;detR=null;drawDet();syncScore();syncLight();if(m==='photo'&&st.det&&!inFrame)photoDet().catch(plFail);if(m==='live'&&st.det&&!inFrame)loadPL().catch(plFail)}
 $('#sLive').onclick=async()=>{if(st.level)enableLevel();await startCam()};
 $('#sCam').onclick=()=>$('#fCam').click();
 $('#sLib').onclick=()=>$('#fLib').click();
@@ -544,7 +569,8 @@ $('#bAlt').onclick=()=>{
 /* ---------- Nút trên cùng ---------- */
 function syncTop(){
  $('#bGrid b').textContent=GRIDS[st.grid];$('#bRatio b').textContent=RATIOS[st.ratio][0];
- $('#bTimer b').textContent=TIMERS[st.timer]?TIMERS[st.timer]+' giây':'Tắt';$('#bLevel').classList.toggle('on',st.level)}
+ $('#bTimer b').textContent=TIMERS[st.timer]?TIMERS[st.timer]+' giây':'Tắt';$('#bLevel').classList.toggle('on',st.level);
+ $('#bFace').classList.toggle('on',st.face);$('#bLight').classList.toggle('on',st.light)}
 $('#bGrid').onclick=()=>{st.grid=(st.grid+1)%GRIDS.length;st.hz=0;syncTop();drawOv();save()};
 $('#bRatio').onclick=()=>{st.ratio=(st.ratio+1)%RATIOS.length;syncTop();layout();if(st.placed)applyPlace();save()};
 $('#bTimer').onclick=()=>{st.timer=(st.timer+1)%TIMERS.length;syncTop();save()};
@@ -552,6 +578,92 @@ $('#bLevel').onclick=async()=>{
  if(st.level){st.level=false}else{st.level=true;const ok=await enableLevel();if(!ok)st.level=false}
  if(st.level&&st.mode!=='live')toast('Thước cân bằng hiện khi đang ngắm bằng camera trực tiếp. Với ảnh đã chụp, dùng “Xoay thẳng” trong thẻ Chỉnh.',5000);
  $('#level').hidden=!(st.level&&st.mode==='live');syncTop()};
+
+/* ---------- Đo sáng theo mặt + gợi ý hướng sáng ---------- */
+const mcan=document.createElement('canvas'),mctx=mcan.getContext('2d',{willReadFrequently:true});
+let lm0=null,lastPOI=0,lightT=0,lrS=null,bgS=null;
+const lin=v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+const LUT=new Float32Array(256).map((_,i)=>lin(i));
+function meanLum(el,sx,sy,sw,sh,cw,ch){
+ mcan.width=cw;mcan.height=ch;mctx.drawImage(el,sx,sy,sw,sh,0,0,cw,ch);const d=mctx.getImageData(0,0,cw,ch).data;return d}
+function lightMeter(lms){
+ const el=st.mode==='live'?video:src,W=st.mode==='live'?video.videoWidth:src.width,H=st.mode==='live'?video.videoHeight:src.height;
+ if(!(st.face||st.light)||!W||!lms.length){if(!lms.length){lm0=null;if(st.mode==='live')st.fev*=.92;syncLight()}return}
+ // mặt lớn nhất
+ let best=null,bw=0;for(const l of lms){const xs=[],ys=[];for(let i=0;i<=10;i++){if(!l[i])continue;xs.push(l[i].x);ys.push(l[i].y)}
+  if(xs.length<6)continue;const w=Math.max(...xs)-Math.min(...xs);if(w>bw){bw=w;best={l,x0:Math.min(...xs),x1:Math.max(...xs),ym:(l[2].y+l[5].y)/2,yb:(l[9].y+l[10].y)/2}}}
+ if(!best||bw*W<14){lm0=null;syncLight();return}
+ const fw=(best.x1-best.x0)*W,cx=(best.x0+best.x1)/2*W,top=best.ym*H-fw*.25,bot=best.yb*H+fw*.22;
+ const x0=Math.max(0,cx-fw*.42),x1=Math.min(W,cx+fw*.42),y0=Math.max(0,top),y1=Math.min(H,bot);
+ if(x1-x0<6||y1-y0<6)return;
+ let d;try{d=meanLum(el,x0,y0,x1-x0,y1-y0,16,16)}catch(e){return}
+ let L=0,R=0,nl=0,nr=0;for(let y=0;y<16;y++)for(let x=0;x<16;x++){if(x>=7&&x<=8)continue;const i=(y*16+x)*4;const v=.2126*LUT[d[i]]+.7152*LUT[d[i+1]]+.0722*LUT[d[i+2]];if(x<8){L+=v;nl++}else{R+=v;nr++}}
+ L/=nl;R/=nr;const face=(L+R)/2;
+ // nền: cả khung trừ vùng đầu vai
+ let bg=0,nb=0;try{const g=meanLum(el,0,0,W,H,32,32);const bx0=(cx-fw*1.6)/W*32,bx1=(cx+fw*1.6)/W*32,by0=(top-fw*.4)/H*32,by1=(bot+fw*2.2)/H*32;
+  for(let y=0;y<32;y++)for(let x=0;x<32;x++){if(x>=bx0&&x<=bx1&&y>=by0&&y<=by1)continue;const i=(y*32+x)*4;bg+=.2126*LUT[g[i]]+.7152*LUT[g[i+1]]+.0722*LUT[g[i+2]];nb++}}catch(e){}
+ bg=nb?bg/nb:face;
+ const live=st.mode==='live',a=live?.25:1;
+ const ev=Math.max(-1.5,Math.min(1.8,Math.log2(.2/Math.max(face,.002))));
+ if(st.face){const pv=st.fev;st.fev=live?st.fev+(ev-st.fev)*a:ev;if(!live&&Math.abs(pv-st.fev)>.01)dirty=true}
+ const lr=Math.log(Math.max(L,1e-4)/Math.max(R,1e-4)),bgr=Math.log(Math.max(bg,1e-4)/Math.max(face,1e-4));
+ lrS=lrS==null||!live?lr:lrS+(lr-lrS)*.3;bgS=bgS==null||!live?bgr:bgS+(bgr-bgS)*.3;lm0={face};
+ if(live&&st.face&&performance.now()-lastPOI>1200&&stream){lastPOI=performance.now();try{const tr=stream.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};
+  if(cp&&'pointsOfInterest' in cp)tr.applyConstraints({advanced:[{pointsOfInterest:[{x:cx/W,y:(top+bot)/2/H}],exposureMode:'continuous'}]}).catch(()=>{})}catch(e){}}
+ const t=performance.now();if(!live||t-lightT>600){lightT=t;syncLight()}}
+function lightText(){
+ if(lrS==null||!lm0)return'Chưa thấy rõ mặt để đo hướng sáng.';
+ const r=Math.exp(Math.abs(lrS)),b=Math.exp(bgS);let imgLeft=lrS>0;const scrLeft=st.mirror?!imgLeft:imgLeft;const side=scrLeft?'trái':'phải';
+ if(b>2.2)return'<b>Ngược sáng.</b> Nền sáng hơn mặt nhiều. Bật “Đo sáng mặt” để mặt sáng lại, hoặc xoay người khoảng 45° cho nắng chiếu chéo vào mặt.';
+ if(r<1.15)return'<b>Sáng thuận, mặt phẳng.</b> Xoay người khoảng 45° so với nguồn sáng để mặt có khối hơn.';
+ if(r<1.4)return`<b>Sáng chéo nhẹ từ bên ${side} khung.</b> Mặt có khối đẹp, giữ hướng này.`;
+ if(r<2)return`<b>Sáng bên từ phía ${side} khung.</b> Khối rõ, hợp tông điện ảnh. Muốn dịu hơn thì xoay mặt về phía ${side} một chút.`;
+ return`<b>Một bên mặt tối hẳn.</b> Xoay mặt về phía ${side} khung khoảng 20–30°, hoặc dùng tấm hắt sáng ở bên tối.`}
+function syncLight(){const el=$('#light');const on=st.light&&st.det&&!inFrame&&st.mode!=='idle';el.hidden=!on;if(on)el.innerHTML=lightText()}
+async function needDet(){if(st.det)return true;if(inFrame){toast('Phần này chỉ chạy ở bản mở bằng Safari (link ở màn hình đầu).',5000);return false}
+ st.det=true;syncDet();save();try{await loadPL();syncScore();if(st.mode==='photo')await photoDet();return true}catch(e){plFail(e);return false}}
+$('#bFace').onclick=async()=>{
+ if(st.face){st.face=false;st.fev=0;dirty=true;syncTop();save();return}
+ st.face=true;syncTop();save();toast('Máy đo sáng theo khuôn mặt và chỉnh độ sáng cho mặt vừa đẹp. Chỉnh thêm ở thanh Sáng nếu cần.',4500);
+ if(!await needDet()){st.face=false;syncTop();save()}else if(st.mode==='photo')photoDet().catch(()=>{})};
+$('#bLight').onclick=async()=>{
+ if(st.light){st.light=false;syncTop();syncLight();save();return}
+ st.light=true;syncTop();save();if(!await needDet()){st.light=false;syncTop();save()}syncLight();if(st.mode==='photo')photoDet().catch(()=>{})};
+
+/* ---------- Giờ vàng ---------- */
+function sunEl(d,lat,lon){const rad=Math.PI/180,n=d.getTime()/864e5+2440587.5-2451545;
+ const L=(280.46+.9856474*n)%360,g=((357.528+.9856003*n)%360)*rad,lam=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*rad,eps=(23.439-4e-7*n)*rad;
+ const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)),dec=Math.asin(Math.sin(eps)*Math.sin(lam));
+ const gmst=((18.697374558+24.06570982441908*n)%24+24)%24,H=(gmst*15+lon)*rad-ra;
+ let el=Math.asin(Math.sin(lat*rad)*Math.sin(dec)+Math.cos(lat*rad)*Math.cos(dec)*Math.cos(H))/rad;
+ if(el>-1.5)el+=1.02/Math.tan((el+10.3/(el+5.11))*rad)/60;return el}
+function sunPhases(day,lat,lon){const d0=new Date(day);d0.setHours(0,0,0,0);const E=[];let prev=sunEl(d0,lat,lon);
+ const cut=[-6,-4,6],ev=[];for(let m=2;m<=1440;m+=2){const t=new Date(d0.getTime()+m*6e4),e=sunEl(t,lat,lon);
+  for(const c of cut){if((prev-c)*(e-c)<0){const f=(c-prev)/(e-prev);ev.push({c,up:e>prev,t:new Date(t.getTime()-(1-f)*12e4)})}}prev=e}
+ const fd=(c,up)=>{const x=ev.find(v=>v.c===c&&v.up===up);return x?x.t:null};
+ const P=[];const add=(n,a,b)=>{if(a&&b)P.push({n,a,b})};
+ add('Giờ xanh buổi sáng',fd(-6,true),fd(-4,true));add('Giờ vàng buổi sáng',fd(-4,true),fd(6,true));
+ add('Giờ vàng buổi chiều',fd(6,false),fd(-4,false));add('Giờ xanh buổi tối',fd(-4,false),fd(-6,false));return P}
+const hm=t=>String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+const dur=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m>=60?Math.floor(m/60)+' giờ '+(m%60?m%60+' phút':''):m+' phút'};
+let gPos=null,gTimer=null;
+function drawGold(){if(!gPos)return;const now=new Date(),P=sunPhases(now,gPos.lat,gPos.lon);
+ if(!P.length){$('#gNow').textContent='Hôm nay ở vị trí này mặt trời không có giờ vàng rõ rệt.';$('#gList').innerHTML='';return}
+ const cur=P.find(p=>now>=p.a&&now<p.b);let msg;
+ if(cur)msg=`Đang trong <b>${cur.n.toLowerCase()}</b>, còn khoảng ${dur(cur.b-now)}. Ra chụp ngay nhé.`;
+ else{let nx=P.find(p=>p.a>now);if(nx)msg=`Còn <b>${dur(nx.a-now)}</b> nữa tới ${nx.n.toLowerCase()} (${hm(nx.a)}).`;
+  else{const T=sunPhases(new Date(now.getTime()+864e5),gPos.lat,gPos.lon);nx=T[0];msg=nx?`Hôm nay đã qua. Sáng mai ${nx.n.toLowerCase()} bắt đầu lúc <b>${hm(nx.a)}</b>.`:'Hôm nay đã qua giờ vàng.'}}
+ $('#gNow').innerHTML=msg;
+ $('#gList').innerHTML=P.map(p=>`<div class="grow"><span>${p.n}</span><span>${hm(p.a)} – ${hm(p.b)}</span></div>`).join('')}
+function closeGold(){$('#gold').hidden=true;clearInterval(gTimer);gTimer=null}
+$('#gClose').onclick=closeGold;$('#gold').onclick=e=>{if(e.target.id==='gold')closeGold()};
+$('#bGold').onclick=()=>{$('#gold').hidden=false;
+ if(gPos){drawGold()}else{$('#gNow').textContent='Đang lấy vị trí để tính giờ mặt trời…';$('#gList').innerHTML='';
+  if(!navigator.geolocation){$('#gNow').textContent='Trình duyệt này không cho lấy vị trí.';return}
+  navigator.geolocation.getCurrentPosition(p=>{gPos={lat:p.coords.latitude,lon:p.coords.longitude};drawGold()},
+   e=>{$('#gNow').textContent=e&&e.code===1?'Safari đang chặn vị trí cho trang này. Vào Cài đặt › Ứng dụng › Safari › Vị trí, chọn Hỏi, rồi bấm Giờ vàng lại.':'Chưa lấy được vị trí. Ra chỗ thoáng rồi bấm Giờ vàng lại.'},
+   {enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
+ clearInterval(gTimer);gTimer=setInterval(drawGold,30000)};
 
 /* ---------- Thẻ màu ---------- */
 $('#presets').innerHTML=PRESETS.map((p,i)=>`<button class="pr${i===st.preset?' on':''}" data-i="${i}"><canvas width="128" height="160"></canvas><span>${p.n}</span></button>`).join('');
@@ -809,6 +921,7 @@ function onDet(lms){
  else res={score:null,hint:D.length?'Thấy '+D.length+' người. Chọn một dáng ở thẻ Dáng để em so khớp.':'Chưa thấy người trong khung.'};
  lastLook=D.length?D.reduce((a,d)=>Math.abs(d.look)>Math.abs(a)?d.look:a,0):null;
  detView={D,res};drawDet();syncScore();
+ lightMeter(lms);
  if(st.mode==='live'&&st.autoShot&&res.score!=null&&res.score>=.8&&!cd&&$("#result").hidden){const t=performance.now();if(!goodT)goodT=t;else if(t-goodT>900){goodT=0;doShoot()}}
  else goodT=0}
 let detView=null,lastLook=null;
@@ -832,7 +945,7 @@ function syncScore(loading){
  $('#scT').textContent=R.hint}
 function syncDet(){$('#dOn').textContent='Nhận dáng: '+(st.det?'Bật':'Tắt');$('#dOn').classList.toggle('on',st.det);
  $('#dAuto').textContent='Tự chụp khi khớp: '+(st.autoShot?'Bật':'Tắt');$('#dAuto').classList.toggle('on',st.autoShot);
- if(!st.det){detR=null;detView=null;drawDet()}syncScore()}
+ if(!st.det){detR=null;detView=null;drawDet();lm0=null;st.fev=0;dirty=true}syncScore();syncLight()}
 $('#dOn').onclick=async()=>{
  if(st.det){st.det=false;syncDet();save();return}
  if(inFrame){toast('Nhận dáng chỉ chạy ở bản mở bằng Safari (link ở màn hình đầu).',5000);return}
