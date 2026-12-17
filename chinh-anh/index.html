@@ -64,6 +64,24 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 #toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(28,28,32,.96);padding:10px 16px;border-radius:12px;font-size:14px;max-width:88vw;text-align:center;z-index:9;transition:opacity .25s;opacity:0;pointer-events:none}
 #toast.show{opacity:1}
+#vid{position:fixed;inset:0;z-index:8;background:#000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#vtop{display:flex;gap:6px;padding:8px 10px;align-items:center}
+.tb:disabled{opacity:.4}
+#vstage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px 8px}
+#vcv{display:block;border-radius:6px;background:#111}
+#vel{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+#vmsg{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);text-align:center;font-size:14px;color:var(--mut)}
+#vtime{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#e5352b;color:#fff;padding:2px 10px;border-radius:10px;font-size:13px;font-variant-numeric:tabular-nums}
+#vpanel{background:var(--pan);border-radius:16px 16px 0 0;padding:6px 14px calc(8px + env(safe-area-inset-bottom))}
+.vch{flex:none;min-height:34px;padding:0 12px;border-radius:17px;background:var(--btn);font-size:12.5px;white-space:nowrap}
+.vch.on{background:var(--acc);color:#141414;font-weight:600}
+#vbar{display:flex;justify-content:center;padding-top:2px}
+#vRec{width:68px;height:68px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center}
+#vRec i{display:block;width:50px;height:50px;border-radius:50%;background:#e5352b;transition:all .2s}
+#vRec.on i{width:26px;height:26px;border-radius:6px}
+#vrev{position:absolute;inset:0;z-index:2;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#vplay{max-width:100%;max-height:68vh;border-radius:8px;background:#111}
+#vrev .note{text-align:center;max-width:340px}
 </style>
 </head>
 <body>
@@ -80,6 +98,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
       <h1>Chỉnh ảnh điện ảnh</h1>
       <p>Chọn một ảnh, em tự cân màu, sáng, độ nét rồi phủ tông điện ảnh. Ảnh được xử lý ngay trên máy, không gửi đi đâu.</p>
       <button class="big" id="openBig">Chọn ảnh</button>
+      <button class="tb" id="vidBig" style="min-height:46px;padding:0 20px">🎥 Quay video theo tông</button>
     </div>
     <div id="box" hidden>
       <canvas id="cv"></canvas>
@@ -91,7 +110,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div id="busy" hidden><span id="busyT">Đang xử lý…</span></div>
   </div>
   <div id="panel" hidden>
-    <div id="autoRow"><button id="autoBtn">✨ Tự động: Bật</button></div>
+    <div id="autoRow"><button id="autoBtn">✨ Tự động: Bật</button><button class="tb" id="vidBtn" style="min-height:46px;border-radius:23px">🎥 Quay video</button></div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-p="look">Tông màu</button>
       <button class="tab" data-p="person">Người &amp; nền</button>
@@ -112,6 +131,17 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div class="pg" id="pg-detail" hidden></div>
     <div class="pg" id="pg-fx" hidden></div>
   </div>
+</div>
+<div id="vid" hidden>
+  <div id="vtop"><button class="tb" id="vClose">✕ Đóng</button><span class="sp"></span><button class="tb" id="vHd">1080p</button><button class="tb" id="vFlip">Đổi camera</button></div>
+  <div id="vstage"><canvas id="vcv"></canvas><video id="vel" playsinline muted autoplay></video><div id="vmsg">Đang mở camera…</div><span id="vtime" hidden>00:00</span></div>
+  <div id="vpanel">
+    <div class="strip" id="vlooks"></div>
+    <div class="row"><label for="v-k">Độ đậm tông</label><input type="range" id="v-k" min="0" max="100" value="75"><output id="vo-k">75</output></div>
+    <div class="row"><label for="v-ev">Sáng video</label><input type="range" id="v-ev" min="-100" max="100" value="0"><output id="vo-ev">0</output></div>
+    <div id="vbar"><button id="vRec" aria-label="Quay hoặc dừng"><i></i></button></div>
+  </div>
+  <div id="vrev" hidden><video id="vplay" playsinline controls loop></video><p class="note" id="vinfo"></p><div class="btns"><button class="tb" id="vDel">Bỏ, quay lại</button><button class="tb pri" id="vSave">Lưu video</button></div></div>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="refFile" accept="image/*" hidden>
@@ -272,7 +302,7 @@ const FS_MAIN=COMMON+`
 uniform sampler2D tImg,tBlur,tBloom,tMask,tBg;uniform vec2 tx,uSize;
 uniform vec3 uGain,uBgGain,uPerGain;uniform float uSh,uHl,uClar,uSharp,uSR,uNoiseGate,uBgOn,uBgSat,uKeep;
 uniform float uBlack,uWhite,uCon,uFade,uCeil,uSat,uVib,uGreen,uGreenHue,uTO,uHal,uGrain,uVig,uSplit;
-uniform float uRay,uRayAng,uRayPos,uRayW,uRayN,uRayRb,uLeak;
+uniform float uRay,uRayAng,uRayPos,uRayW,uRayN,uRayRb,uLeak,uDither;
 uniform vec2 uZs,uZm,uZh;
 vec3 lin2lab(vec3 c){float l=pow(max(.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,0.),1./3.),m=pow(max(.2119034982*c.r+.6806995451*c.g+.1073969566*c.b,0.),1./3.),s=pow(max(.0883024619*c.r+.2817188376*c.g+.6299787005*c.b,0.),1./3.);
  return vec3(.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s);}
@@ -335,7 +365,7 @@ void main(){vec2 uv=vUv;vec3 s=texture(tImg,uv).rgb;
  vec3 sr=toSrgb(c);
  float n2=hash(floor(uv*uSize/max(1.,uSize.x/1800.)))-.5;
  sr+=n2*uGrain*.09*(.4+2.4*luma(sr)*(1.-luma(sr)));
- sr+=(hash(uv*uSize+7.)-.5)/255.;
+ sr+=uDither*(hash(uv*uSize+7.)-.5)/255.;
  o=vec4(clamp(sr,0.,1.),1);}`;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 function prog(fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
@@ -395,15 +425,15 @@ function applyAuto(on){autoOn=on;$('autoBtn').textContent=on?'✨ Tự động: 
  setSlider('contrast',on?AUTO.contrast:0);setSlider('shadows',on?AUTO.shadows:0);setSlider('highlights',on?AUTO.highlights:0);setSlider('vibrance',on?AUTO.vibrance:0);
  SRCZ=zones(PX,on?AUTO.gain.map(v=>v*Math.pow(2,AUTO.ev)):[1,1,1],on?AUTO.black:0,on?AUTO.white:1)}
 
-function uniforms(lk,k){
- const a=autoOn&&AUTO?AUTO:{gain:[1,1,1],ev:0,black:0,white:1};
+function uniforms(lk,k,o){o=o||{};const SZ=o.srcz||SRCZ;
+ const a=(autoOn&&AUTO&&!o.neutral)?AUTO:{gain:[1,1,1],ev:0,black:0,white:1};
  const t=P.temp*.32,m=P.tint*.22;const wb=[Math.exp(t),Math.exp(-m),Math.exp(-t)];
- const ex=Math.pow(2,a.ev+P.exposure);const G=[0,1,2].map(i=>a.gain[i]*wb[i]*ex);
+ const ex=Math.pow(2,a.ev+(o.ev!=null?o.ev:P.exposure));const G=[0,1,2].map(i=>a.gain[i]*wb[i]*ex);
  const L=lk||{};let fade=(L.fade||0)*k,ceil=1-(1-(L.ceil==null?1:L.ceil))*k,sat=1+((L.sat==null?1:L.sat)-1)*k;let zs=[0,0],zm=[0,0],zh=[0,0];
  const mul=(v,s)=>[v[0]*s,v[1]*s];
- if(L.match&&L.ref&&SRCZ){const R=L.ref;const ratio=clamp(R.C/Math.max(.004,SRCZ.C),.3,1.6);
+ if(L.match&&L.ref&&SZ){const R=L.ref;const ratio=clamp(R.C/Math.max(.004,SZ.C),.3,1.6);
   fade=clamp(R.B,0,.2)*k*.85;ceil=1-(1-clamp(R.W,.7,1))*k;sat=1+(ratio-1)*k;
-  const z=(r,s)=>mul([r[0]-s[0]*ratio,r[1]-s[1]*ratio],k);zs=z(R.sh,SRCZ.sh);zm=z(R.mid,SRCZ.mid);zh=z(R.hi,SRCZ.hi);}
+  const z=(r,s)=>mul([r[0]-s[0]*ratio,r[1]-s[1]*ratio],k);zs=z(R.sh,SZ.sh);zm=z(R.mid,SZ.mid);zh=z(R.hi,SZ.hi);}
  else{zs=mul(L.sh||[0,0],k);zm=mul(L.mid||[0,0],k);zh=mul(L.hi||[0,0],k)}
  return{G,black:a.black,white:a.white,sh:P.shadows,hl:P.highlights,clar:P.clarity+(L.clarity||0)*k,con:clamp(P.contrast+(L.contrast||0)*k,-1,1),
   fade:clamp(fade+P.fade*.18,0,.3),ceil,sat:Math.max(0,sat*(1+P.saturation)),vib:P.vibrance+(L.vib||0)*k,green:clamp(P.green*-.6+(L.green||0)*k,-1,1),greenHue:(L.greenHue||0)*k+Math.max(0,P.green)*.5,
@@ -411,18 +441,18 @@ function uniforms(lk,k){
   bgG:[Math.exp(P.bgTemp*.3),1,Math.exp(-P.bgTemp*.3)].map(v=>v*Math.pow(2,P.bgExp*1.5)),perG:[Math.exp(P.perTemp*.22),1,Math.exp(-P.perTemp*.22)].map(v=>v*Math.pow(2,P.perExp*1.2)),
   bgSat:Math.max(0,1+P.bgSat),keep:(sat*(1+P.saturation)>.05)?P.keep:0}}
 
-function runMain(srcTex,w,h,fullW,lk,k,splitX,ex){const U=uniforms(lk,k);ex=ex||{};
+function runMain(srcTex,w,h,fullW,lk,k,splitX,ex){ex=ex||{};const U=uniforms(lk,k,ex.u);const LT=!!ex.lut;
  // sharpen radius in pixels of the full image, shown proportionally on smaller renders
  const sr=Math.max(1,P.radius*Math.max(1,fullW/4032)*w/Math.max(1,fullW));
- draw(PR.main,null,w,h,1,u=>{bindT(0,srcTex);bindT(1,blurT.t);bindT(2,bloomT.t);bindT(3,ex.mask||WHITE);bindT(4,ex.bg||WHITE);
+ draw(PR.main,ex.fb||null,w,h,1,u=>{bindT(0,srcTex);bindT(1,ex.blur||blurT.t);bindT(2,ex.bloom||bloomT.t);bindT(3,ex.mask||WHITE);bindT(4,ex.bg||WHITE);
   gl.uniform1i(u.tImg,0);gl.uniform1i(u.tBlur,1);gl.uniform1i(u.tBloom,2);gl.uniform1i(u.tMask,3);gl.uniform1i(u.tBg,4);
-  gl.uniform2f(u.tx,1/w,1/h);gl.uniform2f(u.uSize,w,h);gl.uniform3f(u.uGain,...U.G);gl.uniform1f(u.uSh,U.sh);gl.uniform1f(u.uHl,U.hl);gl.uniform1f(u.uClar,U.clar);
-  gl.uniform1f(u.uSharp,P.sharpen);gl.uniform1f(u.uSR,sr);gl.uniform1f(u.uNoiseGate,.002+.01*P.nrL);
+  gl.uniform2f(u.tx,1/w,1/h);gl.uniform2f(u.uSize,w,h);gl.uniform3f(u.uGain,...U.G);gl.uniform1f(u.uSh,U.sh);gl.uniform1f(u.uHl,U.hl);gl.uniform1f(u.uClar,LT?0:U.clar);
+  gl.uniform1f(u.uSharp,LT?0:P.sharpen);gl.uniform1f(u.uSR,sr);gl.uniform1f(u.uNoiseGate,.002+.01*P.nrL);
   gl.uniform1f(u.uBlack,U.black);gl.uniform1f(u.uWhite,U.white);gl.uniform1f(u.uCon,U.con);gl.uniform1f(u.uFade,U.fade);gl.uniform1f(u.uCeil,U.ceil);gl.uniform1f(u.uSat,U.sat);gl.uniform1f(u.uVib,U.vib);
-  gl.uniform1f(u.uGreen,U.green);gl.uniform1f(u.uGreenHue,U.greenHue);gl.uniform1f(u.uTO,U.to);gl.uniform1f(u.uHal,U.hal);gl.uniform1f(u.uGrain,U.grain);gl.uniform1f(u.uVig,U.vig);gl.uniform1f(u.uSplit,splitX);
+  gl.uniform1f(u.uGreen,U.green);gl.uniform1f(u.uGreenHue,U.greenHue);gl.uniform1f(u.uTO,U.to);gl.uniform1f(u.uHal,LT?0:U.hal);gl.uniform1f(u.uGrain,LT?0:U.grain);gl.uniform1f(u.uVig,LT?0:U.vig);gl.uniform1f(u.uDither,LT?0:1);gl.uniform1f(u.uSplit,splitX);
   gl.uniform2f(u.uZs,...U.zs);gl.uniform2f(u.uZm,...U.zm);gl.uniform2f(u.uZh,...U.zh);
   const hasM=!!ex.mask;gl.uniform1f(u.uBgOn,ex.bg?1:0);gl.uniform3f(u.uBgGain,...(hasM?U.bgG:[1,1,1]));gl.uniform3f(u.uPerGain,...(hasM?U.perG:[1,1,1]));gl.uniform1f(u.uBgSat,hasM?U.bgSat:1);gl.uniform1f(u.uKeep,hasM?U.keep:0);
-  gl.uniform1f(u.uRay,ex.noFx?0:P.ray);gl.uniform1f(u.uRayAng,P.rayAng);gl.uniform1f(u.uRayPos,P.rayPos);gl.uniform1f(u.uRayW,P.rayW);gl.uniform1f(u.uRayN,P.rayN);gl.uniform1f(u.uRayRb,P.rayRb);gl.uniform1f(u.uLeak,ex.noFx?0:P.leak)})}
+  gl.uniform1f(u.uRay,(ex.noFx||LT)?0:P.ray);gl.uniform1f(u.uRayAng,P.rayAng);gl.uniform1f(u.uRayPos,P.rayPos);gl.uniform1f(u.uRayW,P.rayW);gl.uniform1f(u.uRayN,P.rayN);gl.uniform1f(u.uRayRb,P.rayRb);gl.uniform1f(u.uLeak,(ex.noFx||LT)?0:P.leak)});return U}
 function denoise(srcTex,w,h,dst){draw(PR.dn,dst,w,h,0,u=>{bindT(0,srcTex);gl.uniform1i(u.t,0);gl.uniform2f(u.tx,1/w,1/h);gl.uniform1f(u.nl,P.nrL);gl.uniform1f(u.nc,P.nrC)})}
 
 /* ---------- Render pipeline with cached passes ---------- */
@@ -513,7 +543,7 @@ $('resetBtn').addEventListener('click',()=>{for(const k in DEF)setSlider(k,DEF[k
 $('refFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;busy(true,'Đang học tông màu…');
  try{const {im,u}=await loadImg(f);const [w,h]=fit(im.naturalWidth,im.naturalHeight,512);const px=canvasFrom(im,w,h).getContext('2d').getImageData(0,0,w,h).data;URL.revokeObjectURL(u);
   custom=analyzeRef(px);try{localStorage.setItem('chinhanh_ref',JSON.stringify(custom))}catch(_){}
-  look=allLooks().find(l=>l.id==='custom');if(texSmall)buildThumbs();schedule();toast('Đã học tông từ ảnh mẫu. Tông này được giữ lại cho lần sau.')}
+  look=allLooks().find(l=>l.id==='custom');if(texSmall)buildThumbs();schedule();if(V.on){V.sel='custom';vChips();V.lastZ=0;V.srcz=null;vBake()}toast('Đã học tông từ ảnh mẫu. Tông này được giữ lại cho lần sau.')}
  catch(err){toast('Không đọc được ảnh mẫu này.')}busy(false)});
 
 async function save(){if(!IMG)return;busy(true,'Đang xuất ảnh độ phân giải gốc…');await new Promise(r=>setTimeout(r,30));
@@ -535,6 +565,130 @@ async function save(){if(!IMG)return;busy(true,'Đang xuất ảnh độ phân g
  finally{clearCache(K);if(fullTex)gl.deleteTexture(fullTex);if(cv.width!==PW){cv.width=PW;cv.height=PH;render()}busy(false)}}
 $('saveBtn').addEventListener('click',save);
 $('segBtn').addEventListener('click',()=>segment());
+
+/* ---------- Quay video theo tông (camera, xử lý ngay trong máy) ---------- */
+// Tông màu được "nướng" thành bảng màu 3D (64 mức mỗi kênh) bằng chính bộ chỉnh ảnh ở trên, rồi phủ lên từng khung hình camera.
+const LN=64,LS=512;let lutIn=null,lutFb=null,BLACK=null;
+function lutInput(){if(lutIn)return lutIn;const d=new Uint8Array(LS*LS*4);
+ for(let b=0;b<LN;b++){const bx=b%8,by=b>>3;for(let g=0;g<LN;g++)for(let r=0;r<LN;r++){const i=((by*LN+g)*LS+bx*LN+r)*4;d[i]=Math.round(r*255/(LN-1));d[i+1]=Math.round(g*255/(LN-1));d[i+2]=Math.round(b*255/(LN-1));d[i+3]=255}}
+ const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,LS,LS,0,gl.RGBA,gl.UNSIGNED_BYTE,d);lutIn=t;return t}
+function bakeLUT(lk,k,uo){const src=lutInput();if(!lutFb)lutFb=target(LS,LS);if(!BLACK)BLACK=texR8(new Uint8Array([0]),1,1);
+ const U=runMain(src,LS,LS,LS,lk,k,-1,{fb:lutFb,blur:src,bloom:BLACK,lut:true,u:uo});
+ const px=new Uint8Array(LS*LS*4);gl.bindFramebuffer(gl.FRAMEBUFFER,lutFb.f);gl.readPixels(0,0,LS,LS,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ const out=new Uint8Array(LN*LN*LN*4);
+ for(let j=0;j<LS;j++){const D=LS-1-j,by=D>>6,g=D&63;for(let x=0;x<LS;x++){const b=by*8+(x>>6),si=(j*LS+x)*4,di=((b*LN+g)*LN+(x&63))*4;out[di]=px[si];out[di+1]=px[si+1];out[di+2]=px[si+2];out[di+3]=255}}
+ return{data:out,U}}
+
+const V={on:false,stream:null,fm:'environment',hd:true,sel:'photo',ev:0,k:.75,rec:null,chunks:[],t0:0,tick:0,srcz:null,lastZ:0,last:0,wd:0,gen:0,blob:null,url:null,ext:'mp4',U:null,shown:false};
+const vcv=$('vcv'),vel=$('vel');let vgl=null,VP=null,vTex=null,lTex=null;
+const FS_VID=`#version 300 es
+precision highp float;precision highp sampler3D;in vec2 vUv;out vec4 o;
+uniform sampler2D tV;uniform sampler3D tL;uniform float uMir,uVig,uGrain,uSeed;uniform vec2 uSize;
+vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+vec3 toSrgb(vec3 c){c=max(c,0.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
+float hash(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
+void main(){vec2 uv=vUv;if(uMir>.5)uv.x=1.-uv.x;vec3 s=clamp(texture(tV,uv).rgb,0.,1.);
+ vec3 c=texture(tL,s*(63./64.)+.5/64.).rgb;
+ vec2 q=(vUv-.5)*vec2(uSize.x/max(uSize.x,uSize.y),uSize.y/max(uSize.x,uSize.y));
+ if(uVig>0.)c=toSrgb(toLin(c)*(1.-uVig*.55*smoothstep(.35,1.25,length(q*2.))));
+ float l=dot(c,vec3(.299,.587,.114));
+ if(uGrain>0.)c+=(hash(floor(vUv*uSize/max(1.,uSize.x/1800.))+uSeed)-.5)*uGrain*.09*(.4+2.4*l*(1.-l));
+ o=vec4(clamp(c,0.,1.),1);}`;
+function vInit(){if(vgl)return true;vgl=vcv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false,antialias:false,alpha:false});if(!vgl)return false;
+ const mk=(t,src)=>{const s=vgl.createShader(t);vgl.shaderSource(s,src);vgl.compileShader(s);if(!vgl.getShaderParameter(s,vgl.COMPILE_STATUS))throw new Error(vgl.getShaderInfoLog(s));return s};
+ const p=vgl.createProgram();vgl.attachShader(p,mk(vgl.VERTEX_SHADER,VS));vgl.attachShader(p,mk(vgl.FRAGMENT_SHADER,FS_VID));vgl.bindAttribLocation(p,0,'p');vgl.linkProgram(p);
+ if(!vgl.getProgramParameter(p,vgl.LINK_STATUS))throw new Error(vgl.getProgramInfoLog(p));
+ VP={p,u:{}};for(const n of ['tV','tL','uMir','uVig','uGrain','uSeed','uSize','uFlip'])VP.u[n]=vgl.getUniformLocation(p,n);
+ const vb=vgl.createBuffer();vgl.bindBuffer(vgl.ARRAY_BUFFER,vb);vgl.bufferData(vgl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),vgl.STATIC_DRAW);vgl.enableVertexAttribArray(0);vgl.vertexAttribPointer(0,2,vgl.FLOAT,false,0,0);
+ vgl.pixelStorei(vgl.UNPACK_COLORSPACE_CONVERSION_WEBGL,vgl.NONE);
+ const lin=(tg)=>{vgl.texParameteri(tg,vgl.TEXTURE_MIN_FILTER,vgl.LINEAR);vgl.texParameteri(tg,vgl.TEXTURE_MAG_FILTER,vgl.LINEAR);vgl.texParameteri(tg,vgl.TEXTURE_WRAP_S,vgl.CLAMP_TO_EDGE);vgl.texParameteri(tg,vgl.TEXTURE_WRAP_T,vgl.CLAMP_TO_EDGE)};
+ vTex=vgl.createTexture();vgl.bindTexture(vgl.TEXTURE_2D,vTex);lin(vgl.TEXTURE_2D);vgl.texImage2D(vgl.TEXTURE_2D,0,vgl.RGBA8,1,1,0,vgl.RGBA,vgl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+ lTex=vgl.createTexture();vgl.bindTexture(vgl.TEXTURE_3D,lTex);lin(vgl.TEXTURE_3D);vgl.texParameteri(vgl.TEXTURE_3D,vgl.TEXTURE_WRAP_R,vgl.CLAMP_TO_EDGE);
+ return true}
+function vLook(){return V.sel==='photo'?look:(allLooks().find(l=>l.id===V.sel)||look)}
+function vBake(){if(!vgl||!V.on)return;try{const r=bakeLUT(vLook(),V.k,{neutral:true,ev:V.ev,srcz:V.srcz});V.U=r.U;
+ vgl.bindTexture(vgl.TEXTURE_3D,lTex);vgl.texImage3D(vgl.TEXTURE_3D,0,vgl.RGBA8,LN,LN,LN,0,vgl.RGBA,vgl.UNSIGNED_BYTE,r.data)}catch(e){console.error(e)}}
+let vBR=0;function vBakeSoon(){if(!vBR)vBR=requestAnimationFrame(()=>{vBR=0;vBake()})}
+const zc=document.createElement('canvas');
+function vSample(){const w0=vel.videoWidth,h0=vel.videoHeight;if(!w0||!h0)return;const [w,h]=fit(w0,h0,160);zc.width=w;zc.height=h;
+ const x=zc.getContext('2d',{willReadFrequently:true});x.drawImage(vel,0,0,w,h);V.srcz=zones(x.getImageData(0,0,w,h).data,[1,1,1],0,1)}
+function vLayout(){if(!vcv.width)return;const st=$('vstage');const aw=st.clientWidth-16,ah=st.clientHeight-8;const s=Math.min(aw/vcv.width,ah/vcv.height);vcv.style.width=Math.floor(vcv.width*s)+'px';vcv.style.height=Math.floor(vcv.height*s)+'px'}
+function vDraw(){const w=vel.videoWidth,h=vel.videoHeight;if(!w||!h||vel.readyState<2)return;
+ if(!V.rec&&(vcv.width!==w||vcv.height!==h)){vcv.width=w;vcv.height=h;vLayout()}
+ const now=performance.now();if(!V.rec&&now-V.lastZ>2000){V.lastZ=now;if(vLook().match){vSample();vBake()}}
+ vgl.bindFramebuffer(vgl.FRAMEBUFFER,null);vgl.viewport(0,0,vcv.width,vcv.height);vgl.useProgram(VP.p);
+ vgl.activeTexture(vgl.TEXTURE0);vgl.bindTexture(vgl.TEXTURE_2D,vTex);vgl.texImage2D(vgl.TEXTURE_2D,0,vgl.RGBA,vgl.RGBA,vgl.UNSIGNED_BYTE,vel);
+ vgl.activeTexture(vgl.TEXTURE1);vgl.bindTexture(vgl.TEXTURE_3D,lTex);
+ const u=VP.u;vgl.uniform1i(u.tV,0);vgl.uniform1i(u.tL,1);vgl.uniform1f(u.uFlip,1);vgl.uniform1f(u.uMir,V.fm==='user'?1:0);
+ vgl.uniform1f(u.uVig,clamp(V.U?V.U.vig:0,0,1));vgl.uniform1f(u.uGrain,clamp(V.U?V.U.grain:0,0,1));vgl.uniform1f(u.uSeed,Math.random()*97);vgl.uniform2f(u.uSize,vcv.width,vcv.height);
+ vgl.drawArrays(vgl.TRIANGLES,0,3);
+ if(!V.shown){V.shown=true;$('vmsg').hidden=true}}
+function vLoop(g){let useRaf=!vel.requestVideoFrameCallback;
+ const step=()=>{if(g!==V.gen||!V.on)return;try{vDraw()}catch(e){console.error(e)}V.last=performance.now();if(useRaf)requestAnimationFrame(step);else vel.requestVideoFrameCallback(stepV)};
+ const stepV=()=>{if(!useRaf)step()};
+ clearInterval(V.wd);V.last=performance.now();V.wd=setInterval(()=>{if(g!==V.gen){clearInterval(V.wd);return}if(!useRaf&&vel.videoWidth&&performance.now()-V.last>700){useRaf=true;requestAnimationFrame(step)}},400);
+ step()}
+function vStopTracks(){if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null}vel.srcObject=null}
+async function vStart(){V.gen++;const g=V.gen;vStopTracks();V.shown=false;const m=$('vmsg');m.hidden=false;m.textContent='Đang mở camera…';
+ const [W,H]=V.hd?[1920,1080]:[1280,720];const vc={facingMode:V.fm,width:{ideal:W},height:{ideal:H},frameRate:{ideal:30,max:30}};
+ let s=null,noA=false;
+ try{s=await navigator.mediaDevices.getUserMedia({video:vc,audio:true})}
+ catch(e){try{s=await navigator.mediaDevices.getUserMedia({video:vc});noA=true}
+  catch(e2){if(g!==V.gen)return;m.textContent=(e2&&e2.name==='NotAllowedError')?'Camera đang bị chặn. Anh vào Cài đặt › Safari › Camera và Micrô, chọn Hỏi hoặc Cho phép, rồi mở lại.':'Không mở được camera trên máy này.';return}}
+ if(g!==V.gen||!V.on){s.getTracks().forEach(t=>t.stop());return}
+ V.stream=s;vel.srcObject=s;try{await vel.play()}catch(_){}
+ if(noA)toast('Micrô chưa được cho phép nên video sẽ không có tiếng.',3500);
+ V.lastZ=0;V.srcz=null;vLoop(g)}
+function vChips(){const box=$('vlooks');box.innerHTML='';
+ const items=[{id:'photo',name:IMG?'Như ảnh đang chỉnh':'Tông đang chọn'}].concat(allLooks().map(l=>({id:l.id,name:l.name})));
+ for(const it of items){const b=document.createElement('button');b.className='vch'+(it.id===V.sel?' on':'');b.textContent=it.name;
+  b.addEventListener('click',()=>{V.sel=it.id;box.querySelectorAll('.vch').forEach(x=>x.classList.toggle('on',x===b));V.lastZ=0;V.srcz=null;vBake()});box.append(b)}
+ const a=document.createElement('button');a.className='vch';a.textContent='+ Học tông từ ảnh mẫu';a.addEventListener('click',()=>$('refFile').click());box.append(a)}
+function vSync(){const r=!!V.rec;$('vRec').classList.toggle('on',r);$('vClose').disabled=r;$('vFlip').disabled=r;$('vHd').disabled=r;$('vHd').textContent=V.hd?'1080p':'720p';$('vtime').hidden=!r}
+async function vOpen(){if(!gl){toast('Máy chưa có WebGL2 nên chưa quay được.');return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Trình duyệt này chưa cho mở camera. Anh mở trang bằng Safari nhé.',4000);return}
+ try{if(!vInit()){toast('Máy chưa có WebGL2 nên chưa quay được.');return}}catch(e){console.error(e);toast('Máy chưa chạy được phần quay video.');return}
+ V.on=true;V.sel='photo';V.k=lookK;V.ev=0;$('v-k').value=Math.round(V.k*100);$('vo-k').textContent=$('v-k').value;$('v-ev').value=0;$('vo-ev').textContent='0';
+ $('vid').hidden=false;$('vrev').hidden=true;vChips();vSync();vBake();await vStart()}
+function vClose(){if(V.rec)return;V.on=false;V.gen++;clearInterval(V.wd);vStopTracks();$('vid').hidden=true;vDiscard()}
+function vMime(){if(!window.MediaRecorder)return null;const L=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ for(const t of L){try{if(MediaRecorder.isTypeSupported(t))return t}catch(_){}}return ''}
+function vRecStart(){if(!V.stream||!V.shown)return;
+ if(!vcv.captureStream||!window.MediaRecorder){toast('Trình duyệt này chưa cho quay. Anh dùng Safari trên iOS 14.5 trở lên nhé.',4000);return}
+ const mt=vMime();const cs=vcv.captureStream(30);const ms=new MediaStream([...cs.getVideoTracks(),...V.stream.getAudioTracks()]);
+ let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:V.hd?10e6:6e6,audioBitsPerSecond:128000}:{})}
+ catch(e){try{r=new MediaRecorder(ms)}catch(e2){cs.getTracks().forEach(t=>t.stop());toast('Máy chưa quay được video.');return}}
+ V.chunks=[];r.ondataavailable=e=>{if(e.data&&e.data.size)V.chunks.push(e.data)};
+ r.onstop=()=>{cs.getTracks().forEach(t=>t.stop());const type=(r.mimeType||mt||'video/mp4').split(';')[0]||'video/mp4';const blob=new Blob(V.chunks,{type});V.chunks=[];vReview(blob,type)};
+ r.onerror=()=>toast('Quay bị gián đoạn.');
+ try{r.start()}catch(e){cs.getTracks().forEach(t=>t.stop());toast('Máy chưa quay được video.');return}
+ V.rec=r;V.t0=Date.now();const pad=n=>String(n).padStart(2,'0');$('vtime').textContent='00:00';
+ V.tick=setInterval(()=>{const s=Math.floor((Date.now()-V.t0)/1000);$('vtime').textContent=pad(Math.floor(s/60))+':'+pad(s%60)},500);vSync()}
+function vRecStop(){if(!V.rec)return;const r=V.rec;V.rec=null;clearInterval(V.tick);try{r.stop()}catch(_){}vSync()}
+function vReview(blob,type){if(!blob.size){toast('Video trống, anh quay lại nhé.');return}
+ V.blob=blob;V.ext=/mp4/.test(type)?'mp4':'webm';if(V.url)URL.revokeObjectURL(V.url);V.url=URL.createObjectURL(blob);
+ const pv=$('vplay');pv.src=V.url;const au=V.stream&&V.stream.getAudioTracks().length;
+ $('vinfo').textContent=`${(blob.size/1048576).toFixed(1)} MB · ${V.ext.toUpperCase()}${au?' · có tiếng':' · không tiếng'}. Bấm Lưu video rồi chọn "Lưu video" để vào thư viện Ảnh.`;
+ if(V.on)$('vrev').hidden=false}
+function vDiscard(){const pv=$('vplay');pv.pause();pv.removeAttribute('src');pv.load();if(V.url)URL.revokeObjectURL(V.url);V.url=null;V.blob=null;$('vrev').hidden=true}
+$('vidBtn').addEventListener('click',vOpen);$('vidBig').addEventListener('click',vOpen);
+$('vClose').addEventListener('click',vClose);
+$('vFlip').addEventListener('click',()=>{if(V.rec)return;V.fm=V.fm==='user'?'environment':'user';vStart()});
+$('vHd').addEventListener('click',()=>{if(V.rec)return;V.hd=!V.hd;vSync();vStart()});
+$('vRec').addEventListener('click',()=>{if(V.rec)vRecStop();else vRecStart()});
+$('v-k').addEventListener('input',e=>{V.k=e.target.value/100;$('vo-k').textContent=e.target.value;vBakeSoon()});
+$('v-ev').addEventListener('input',e=>{V.ev=e.target.value/100;$('vo-ev').textContent=e.target.value;vBakeSoon()});
+$('v-ev').addEventListener('dblclick',e=>{e.target.value=0;e.target.dispatchEvent(new Event('input'))});
+$('vDel').addEventListener('click',vDiscard);
+$('vSave').addEventListener('click',async()=>{if(!V.blob)return;const d=new Date(),pad=n=>String(n).padStart(2,'0');
+ const name=`THouse_video_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${V.ext}`;
+ const file=new File([V.blob],name,{type:V.blob.type||'video/mp4'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast('Xong');return}catch(e){if(e&&e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=V.url;a.download=name;document.body.append(a);a.click();a.remove();toast('Đã tải video về máy.')});
+addEventListener('resize',()=>{if(V.on)vLayout()});
+document.addEventListener('visibilitychange',()=>{if(!V.on)return;if(document.hidden){vRecStop()}else if(!V.stream||V.stream.getVideoTracks().some(t=>t.readyState==='ended'))vStart()});
 </script>
 </body>
 </html>

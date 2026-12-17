@@ -10,6 +10,8 @@ Trang chỉnh ảnh: tự cân trắng, phơi sáng, tương phản, màu; 11 t�
 
 Thẻ Người & nền: tách người bằng mặt nạ của MediaPipe (`../mp/`), xoá phông với mức mờ chỉnh được, chỉnh sáng và nhiệt màu riêng người và nền, giữ màu da, mềm da tránh vùng mắt. Thẻ Hiệu ứng có thêm vệt nắng cầu vồng và vệt sáng loang.
 
+Quay video theo tông: nút Quay video mở camera, phủ đúng tông của ảnh đang chỉnh (hoặc một tông có sẵn, hoặc tông học từ ảnh mẫu) lên khung ngắm và lên file video có tiếng. Tông được gói thành bảng màu 3D từ chính bộ chỉnh ảnh, chạy bằng WebGL; video quay bằng MediaRecorder (MP4 trên Safari), lưu qua bảng Chia sẻ. Không gửi đi đâu.
+
 ## Màn chụp
 
 Nút Đo sáng mặt (chỉnh độ sáng theo khuôn mặt, làm bằng phần mềm; thử điểm đo phần cứng nếu trình duyệt hỗ trợ), Gợi ý sáng (thuận, chéo, bên, ngược sáng, nhắc xoay 45°) và Giờ vàng (tính giờ mặt trời từ vị trí ngay trên máy, không lưu, không gửi đi).
